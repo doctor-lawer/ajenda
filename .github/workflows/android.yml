@@ -28,6 +28,7 @@ jobs:
         run: |
           npm install --legacy-peer-deps
           npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
+          npm install -D @capacitor/assets --legacy-peer-deps
 
       - name: Build Web App
         run: npm run build
@@ -37,11 +38,17 @@ jobs:
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.doctorlawer.ajenda",
-            "appName": "Ajenda",
+            "appName": "الأجندة القضائية",
             "webDir": "dist"
           }
           EOF
           npx cap add android
+
+      - name: Generate App Icon & Splash Screen
+        run: |
+          if [ -f "assets/logo.png" ]; then
+            npx capacitor-assets generate --android --iconBackgroundColor '#000000' --splashBackgroundColor '#000000'
+          fi
           npx cap sync android
 
       - name: Fix Kotlin Duplicate Classes
