@@ -34,7 +34,13 @@ jobs:
 
       - name: Initialize Capacitor and Add Android
         run: |
-          npx cap init "Ajenda" com.doctorlawer.ajenda --web-dir dist
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.doctorlawer.ajenda",
+            "appName": "Ajenda",
+            "webDir": "dist"
+          }
+          EOF
           npx cap add android
           npx cap sync android
 
