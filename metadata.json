@@ -1,0 +1,6 @@
+{
+  "name": "المفكرة القضائية للمحامي",
+  "description": "مفكرة قضائية ذكية لتنظيم قضايا وجلسات المحامي، التنبيهات الصوتية الآلية، حساب الأتعاب والأقساط، وسجل الأحكام والملاحظات بدون إنترنت مع المزامنة السحابية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
