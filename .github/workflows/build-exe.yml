@@ -1,0 +1,170 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies & Electron Builder
+        run: |
+          npm install --legacy-peer-deps
+          npm install -D electron electron-builder --legacy-peer-deps
+
+      - name: Write Clean LegalAILibrary.tsx
+        shell: pwsh
+        run: |
+          @'
+          import React, { useState, useEffect } from 'react';
+
+          export interface LegalTemplate {
+            id: string;
+            category: 'laws' | 'contracts' | 'pleadings';
+            title: string;
+            content: string;
+            updatedAt: string;
+          }
+
+          const DEFAULT_TEMPLATES: LegalTemplate[] = [
+            {
+              id: 'law-1',
+              category: 'laws',
+              title: 'المادة 147 من القانون المدني المصري (العقد شريعة المتعاقدين)',
+              content: '1- العقد شريعة المتعاقدين، فلا يجوز نقضه ولا تعديله إلا باتفاق الطرفين، أو للأسباب التي يقررها القانون.\n2- ومع ذلك إذا طرأت حوادث استثنائية عامة لم يكن في الوسع توقعها وترتب على حدوثها أن تنفيذ الالتزام التعاقدي، وإن لم يصبح مستحيلاً، صار مرهقاً للمدين بحيث يهدده بخسارة فادحة، جاز للقاضي تبعاً للظروف وبعد الموازنة بين مصلحة الطرفين أن يرد الالتزام المرهق إلى الحد المعقول. ويقع باطلاً كل اتفاق على خلاف ذلك.',
+              updatedAt: '2026-01-01',
+            },
+            {
+              id: 'contract-1',
+              category: 'contracts',
+              title: 'نموذج عقد بيع ابتدائي (عقار / شقة سكنية)',
+              content: 'عقد بيع ابتدائي\nإنه في يوم ........ الموافق .... / .... / 2026م، تحرر هذا العقد بين كل من:\nأولاً: السيد/ ........................ المقيم في ........................ (طرف أول - بائع)\nثانياً: السيد/ ........................ المقيم في ........................ (طرف ثانٍ - مشترٍ)\n\nتمهيد:\nيمتلك الطرف الأول ما هو الشقة رقم (..) بالدور (..) بالعقار الكائن في ........................، وقد رغب في بيعها للطرف الثاني القابل لذلك وفقاً للبنود الآتية:\nالبند الأول: يعتبر التمهيد السابق جزءاً لا يتجزأ من هذا العقد.\nالبند الثاني: باع وأسقط وتنازل الطرف الأول بكافة الضمانات الفعلية والقانونية إلى الطرف الثاني القابل لذلك ما هو ........................\nالبند الثالث (الثمن): تم هذا البيع نظير ثمن إجمالي وقدره ............ جنيهاً مصرياً دُفع منه مبلغ ............ بمجلس العقد، والباقي يُسدد على النحو التالي: ........................\nالبند الرابع (الملكية والتسليم): يقر الطرف الأول بخلو العين المبيعة من كافة الحقوق العينية الأصلية والتبعية، ويلتزم بتسليمها فور التوقيع.\n\nالطرف الأول (البائع)                        الطرف الثاني (المشتري)',
+              updatedAt: '2026-01-01',
+            },
+            {
+              id: 'pleading-1',
+              category: 'pleadings',
+              title: 'نموذج صحيفة دعوى صحة ونفاذ عقد بيع',
+              content: 'إنه في يوم ........ الموافق .... / .... / 2026م\nبناءً على طلب السيد/ ........................ المقيم في ........................ وموطنه المختار مكتب الأستاذ/ طلعت مرعي المحامي.\nأنا ............ محضر محكمة ............ الجزئية قد انتقلت وأعلنت:\nالسيد/ ........................ المقيم في ........................ مخاطباً مع/ ............\n\nالموضوع:\nبموجب عقد بيع ابتدائي مؤرخ ..../..../2026 باع المعلن إليه للطالب ما هو ........................ نظير ثمن إجمالي قدره ............ جنيه مدفوع بالكامل. وحيث تقاعس المعلن إليه عن الحضور أمام الشهر العقاري للتوقيع على العقد النهائي رغم إنذاره، مما اضطر الطالب لإقامة هذه الدعوى.\n\nبناءً عليه:\nأنا المحضر سالف الذكر قد انتقلت وأعلنت المعلن إليه بصورة من هذه الصحيفة وكلفته بالحضور أمام محكمة ............ الكائن مقرها ............ بجلستها المنعقدة علناً يوم ........ الموافق ..../..../2026 من الساعة الثامنة صباحاً وما بعدها ليسمع الحكم بصحة ونفاذ عقد البيع المؤرخ ..../..../2026 والمتضمن بيع ........................ مع إلزامه بالمصاريف ومقابل أتعاب المحاماة.\n\nولأجل العلم،،،',
+              updatedAt: '2026-01-01',
+            },
+          ];
+
+          export default function LegalAILibrary({ onBack }: { onBack?: () => void }) {
+            const [activeTab, setActiveTab] = useState<'ai' | 'laws' | 'contracts' | 'pleadings'>('ai');
+            const [templates, setTemplates] = useState<LegalTemplate[]>(() => {
+              const saved = localStorage.getItem('ajenda_legal_library_v1');
+              return saved ? JSON.parse(saved) : DEFAULT_TEMPLATES;
+            });
+
+            const [apiKey, setApiKey] = useState(() => localStorage.getItem('ajenda_gemini_key') || '');
+            const [showKeyInput, setShowKeyInput] = useState(!localStorage.getItem('ajenda_gemini_key'));
+            const [aiTask, setAiTask] = useState<'contract' | 'pleading' | 'law_search' | 'defenses'>('contract');
+            const [aiPrompt, setAiPrompt] = useState('');
+            const [aiResponse, setAiResponse] = useState('');
+            const [loading, setLoading] = useState(false);
+
+            const [searchQuery, setSearchQuery] = useState('');
+            const [selectedItem, setSelectedItem] = useState<LegalTemplate | null>(null);
+            const [isEditing, setIsEditing] = useState(false);
+            const [editTitle, setEditTitle] = useState('');
+            const [editContent, setEditContent] = useState('');
+            const [editCategory, setEditCategory] = useState<'laws' | 'contracts' | 'pleadings'>('contracts');
+
+            useEffect(() => {
+              localStorage.setItem('ajenda_legal_library_v1', JSON.stringify(templates));
+            }, [templates]);
+
+            const saveApiKey = (key: string) => {
+              setApiKey(key);
+              localStorage.setItem('ajenda_gemini_key', key.trim());
+              setShowKeyInput(false);
+            };
+
+            const handleAskAI = async () => {
+              if (!apiKey.trim()) {
+                setShowKeyInput(true);
+                alert('يرجى إدخال مفتاح Google Gemini API أولاً لتشغيل المساعد القانوني.');
+                return;
+              }
+              if (!aiPrompt.trim()) return;
+
+              setLoading(true);
+              setAiResponse('');
+
+              const systemPrompts: Record<typeof aiTask, string> = {
+                contract: 'أنت مستشار قانوني مصري خبير في صياغة العقود. قم بصياغة عقد قانوني متكامل ومحكم البنود وفق القانون المدني والتجاري المصري بناءً على البيانات التالية، مع ترك فراغات واضحة للبيانات الناقصة:',
+                pleading: 'أنت محامٍ بالنقض ومستشار قانوني مصري. قم بصياغة صحيفة دعوى أو مذكرة دفاع قانونية رصينة ومستوفاة للأسانيد القانونية وفق قانون المرافعات والقوانين المصرية بناءً على الوقائع التالية:',
+                law_search: 'أنت موسوعة قانونية مصرية. اذكر نصوص مواد القانون المصري ذات الصلة بالاستفسار التالي بدقة، مع بيان رقم المادة واسم القانون وشرح موجز لتطبيقها العملي:',
+                defenses: 'أنت مستشار قانوني مصري خبير. حلل الوقائع التالية واستخرج كافة الدفوع الشكلية والموضوعية والثغرات القانونية لصالح الموكل وفق أحكام محكمة النقض المصرية:',
+              };
+
+              try {
+                const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+                const endpoint = `https://${host}/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+                const response = await fetch(endpoint, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    contents: [{ parts: [{ text: `${systemPrompts[aiTask]}\n\nالطلب:\n${aiPrompt}` }] }],
+                  }),
+                });
+                const data = await response.json();
+                if (data.error) {
+                  setAiResponse(`خطأ من الخادم: ${data.error.message}`);
+                } else {
+                  setAiResponse(data.candidates?.[0]?.content?.parts?.[0]?.text || 'لم يتم استلام رد.');
+                }
+              } catch (err: any) {
+                setAiResponse(`تعذر الاتصال بالذكاء الاصطناعي: ${err.message}`);
+              } finally {
+                setLoading(false);
+              }
+            };
+
+            const saveAIResultToLibrary = () => {
+              if (!aiResponse) return;
+              const targetCat = aiTask === 'contract' ? 'contracts' : aiTask === 'law_search' ? 'laws' : 'pleadings';
+              const newItem: LegalTemplate = {
+                id: Date.now().toString(),
+                category: targetCat,
+                title: aiPrompt.slice(0, 60) + (aiPrompt.length > 60 ? '...' : ''),
+                content: aiResponse,
+                updatedAt: new Date().toISOString().split('T')[0],
+              };
+              setTemplates([newItem, ...templates]);
+              alert('تم حفظ الصيغة في المكتبة بنجاح!');
+            };
+
+            const handleSaveTemplate = () => {
+              if (!editTitle.trim() || !editContent.trim()) return;
+              if (selectedItem) {
+                setTemplates(templates.map((t) => (t.id === selectedItem.id ? { ...t, title: editTitle, content: editContent, category: editCategory, updatedAt: new Date().toISOString().split('T')[0] } : t)));
+                setSelectedItem({ ...selectedItem, title: editTitle, content: editContent, category: editCategory });
+              } else {
+                const created: LegalTemplate = {
+                  id: Date.now().toString(),
+                  category: editCategory,
+                  title: editTitle,
+                  content: editContent,
+                  updatedAt: new Date().toISOString().split('T')[0],
+                };
+                setTemplates([created, ...templates]);
+                setSelectedItem(created);
+              }
+              setIsEditing(false);
+            };
+
+            const handleDeleteTemplate = (id: string) => {
+              if (confirm('هل أنت متأكد من حذف هذا البند من المكتبة؟')) {
