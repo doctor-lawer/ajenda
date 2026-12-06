@@ -32,7 +32,7 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "المفكرة القضائية للمحامي",
+    "shortcutName": "Ajenda",
     "artifactName": "Ajenda-Windows-Setup.exe"
   },
   "portable": {

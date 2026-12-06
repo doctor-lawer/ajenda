@@ -1,6 +1,10 @@
 node_modules/
-build/
 dist/
+dev-dist/
+release/
+dist-apk/
+android/
+ios/
 coverage/
 .DS_Store
 *.log

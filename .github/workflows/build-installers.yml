@@ -24,15 +24,28 @@ jobs:
           node-version: '20'
 
       - name: Install Dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Build Native Web Bundle
         run: npm run build:native
 
       - name: Install Electron & Electron Builder
-        run: npm install --no-save electron@^35.0.0 electron-builder@^25.1.8
+        run: npm install --no-save --legacy-peer-deps electron@^35.0.0 electron-builder@^25.1.8
+
+      - name: Ensure Windows App Icon Exists
+        shell: pwsh
+        run: |
+          if (!(Test-Path "build/icon.ico")) {
+            New-Item -ItemType Directory -Force -Path "build" | Out-Null
+            Copy-Item "public/favicon.ico" "build/icon.ico"
+          }
+          if (!(Test-Path "build/icon.png")) {
+            Copy-Item "public/pwa-512x512.png" "build/icon.png"
+          }
 
       - name: Package Windows Setup & Portable EXE
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npx electron-builder --win --config electron-builder.json --publish never
 
       - name: Upload Windows EXE Artifacts
@@ -61,17 +74,25 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK Licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          for sm in "$SDK_DIR"/cmdline-tools/*/bin/sdkmanager; do
+            if [ -x "$sm" ]; then
+              yes | "$sm" --licenses >/dev/null 2>&1 || true
+            fi
+          done
 
       - name: Install Dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Build Native Web Bundle
         run: npm run build:native
 
       - name: Install Capacitor Android
-        run: npm install --no-save @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
+        run: npm install --no-save --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
 
       - name: Initialize & Sync Capacitor Android
         run: |
@@ -82,15 +103,19 @@ jobs:
 
       - name: Apply App Icons to Android Resources
         run: |
-          if command -v convert >/dev/null 2>&1 && [ -f build/icon.png ]; then
+          ICON_SRC="build/icon.png"
+          if [ ! -f "$ICON_SRC" ]; then
+            ICON_SRC="public/pwa-512x512.png"
+          fi
+          if command -v convert >/dev/null 2>&1 && [ -f "$ICON_SRC" ]; then
             for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
               density="${pair%%:*}"
               size="${pair##*:}"
               dir="android/app/src/main/res/mipmap-${density}"
               if [ -d "$dir" ]; then
-                convert build/icon.png -resize "${size}x${size}" "${dir}/ic_launcher.png"
-                convert build/icon.png -resize "${size}x${size}" "${dir}/ic_launcher_round.png"
-                convert build/icon.png -resize "${size}x${size}" "${dir}/ic_launcher_foreground.png"
+                convert "$ICON_SRC" -resize "${size}x${size}" "${dir}/ic_launcher.png"
+                convert "$ICON_SRC" -resize "${size}x${size}" "${dir}/ic_launcher_round.png"
+                convert "$ICON_SRC" -resize "${size}x${size}" "${dir}/ic_launcher_foreground.png"
               fi
             done
           fi
@@ -99,7 +124,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
           cd ..
           mkdir -p dist-apk
           cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/Ajenda-Android.apk
@@ -127,6 +152,9 @@ jobs:
           name: android-apk
           path: release-assets
 
+      - name: Verify Release Files
+        run: ls -la release-assets
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -138,7 +166,4 @@ jobs:
             - **Ajenda-Windows-Setup.exe**: برنامج التثبيت الكامل لنظام ويندوز
             - **Ajenda-Windows-Portable.exe**: النسخة المحمولة لويندوز (تعمل مباشرة دون تنصيب)
             - **Ajenda-Android.apk**: ملف التطبيق المنفصل لهواتف الأندرويد
-          files: |
-            release-assets/Ajenda-Windows-Setup.exe
-            release-assets/Ajenda-Windows-Portable.exe
-            release-assets/Ajenda-Android.apk
+          files: release-assets/*
