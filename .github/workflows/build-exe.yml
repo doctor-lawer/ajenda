@@ -23,97 +23,44 @@ jobs:
           npm install --legacy-peer-deps
           npm install -D electron electron-builder --legacy-peer-deps
 
-      - name: Fix LegalAILibrary.tsx
+      - name: Create Electron Entry
         shell: pwsh
         run: |
-          $code = @(
-            'import React, { useState, useEffect } from "react";',
-            'export interface LegalTemplate { id: string; category: "laws" | "contracts" | "pleadings"; title: string; content: string; updatedAt: string; }',
-            'const DEFAULT_TEMPLATES: LegalTemplate[] = [',
-            '  { id: "law-1", category: "laws", title: "المادة 147 من القانون المدني المصري", content: "العقد شريعة المتعاقدين، فلا يجوز نقضه ولا تعديله إلا باتفاق الطرفين، أو للأسباب التي يقررها القانون.", updatedAt: "2026-01-01" },',
-            '  { id: "contract-1", category: "contracts", title: "نموذج عقد بيع ابتدائي", content: "عقد بيع ابتدائي\nإنه في يوم ........ الموافق .... / .... / 2026م تحرر هذا العقد بين كل من:\nأولاً: السيد/ ........................ (طرف أول - بائع)\nثانياً: السيد/ ........................ (طرف ثانٍ - مشترٍ)\nالبند الأول: باع وأسقط وتنازل الطرف الأول للطرف الثاني ما هو ........................ نظير ثمن قدره ............ جنيه.", updatedAt: "2026-01-01" },',
-            '  { id: "pleading-1", category: "pleadings", title: "نموذج صحيفة دعوى صحة ونفاذ", content: "إنه في يوم ........ الموافق .... / .... / 2026م\nبناءً على طلب السيد/ ........................ وموطنه المختار مكتب المستشار/ طلعت مرعي.\nأنا ............ محضر محكمة ............ قد انتقلت وأعلنت السيد/ ........................ ليسمع الحكم بصحة ونفاذ عقد البيع المؤرخ ..../..../2026.", updatedAt: "2026-01-01" }',
-            '];',
-            'export default function LegalAILibrary({ onBack }: { onBack?: () => void }) {',
-            '  const [activeTab, setActiveTab] = useState<"ai" | "laws" | "contracts" | "pleadings">("ai");',
-            '  const [templates, setTemplates] = useState<LegalTemplate[]>(() => { const s = localStorage.getItem("ajenda_legal_library_v1"); return s ? JSON.parse(s) : DEFAULT_TEMPLATES; });',
-            '  const [apiKey, setApiKey] = useState(() => localStorage.getItem("ajenda_gemini_key") || "");',
-            '  const [showKeyInput, setShowKeyInput] = useState(!localStorage.getItem("ajenda_gemini_key"));',
-            '  const [aiTask, setAiTask] = useState<"contract" | "pleading" | "law_search" | "defenses">("contract");',
-            '  const [aiPrompt, setAiPrompt] = useState("");',
-            '  const [aiResponse, setAiResponse] = useState("");',
-            '  const [loading, setLoading] = useState(false);',
-            '  const [searchQuery, setSearchQuery] = useState("");',
-            '  const [selectedItem, setSelectedItem] = useState<LegalTemplate | null>(null);',
-            '  const [isEditing, setIsEditing] = useState(false);',
-            '  const [editTitle, setEditTitle] = useState("");',
-            '  const [editContent, setEditContent] = useState("");',
-            '  const [editCategory, setEditCategory] = useState<"laws" | "contracts" | "pleadings">("contracts");',
-            '  useEffect(() => { localStorage.setItem("ajenda_legal_library_v1", JSON.stringify(templates)); }, [templates]);',
-            '  const saveApiKey = (k: string) => { setApiKey(k); localStorage.setItem("ajenda_gemini_key", k.trim()); setShowKeyInput(false); };',
-            '  const handleAskAI = async () => {',
-            '    if (!apiKey.trim()) { setShowKeyInput(true); alert("أدخل مفتاح Gemini API أولاً"); return; }',
-            '    if (!aiPrompt.trim()) return;',
-            '    setLoading(true); setAiResponse("");',
-            '    const prompts: Record<string, string> = {',
-            '      contract: "أنت مستشار قانوني مصري خبير. صغ عقداً قانونياً محكماً وفق القانون المصري:",',
-            '      pleading: "أنت محامٍ بالنقض مصري. صغ صحيفة دعوى أو مذكرة دفاع قانونية رصينة:",',
-            '      law_search: "اذكر نصوص مواد القانون المصري ذات الصلة مع رقم المادة واسم القانون:",',
-            '      defenses: "استخرج كافة الدفوع الشكلية والموضوعية لصالح الموكل وفق أحكام النقض المصرية:"',
-            '    };',
-            '    try {',
-            '      const host = ["generativelanguage", "googleapis", "com"].join(".");',
-            '      const url = "https://" + host + "/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey.trim());',
-            '      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompts[aiTask] + "\n" + aiPrompt }] }] }) });',
-            '      const data = await res.json();',
-            '      setAiResponse(data.error ? "خطأ: " + data.error.message : (data.candidates?.[0]?.content?.parts?.[0]?.text || "لا يوجد رد"));',
-            '    } catch (e: any) { setAiResponse("خطأ اتصال: " + e.message); } finally { setLoading(false); }',
-            '  };',
-            '  const saveAIResult = () => {',
-            '    if (!aiResponse) return;',
-            '    const cat = aiTask === "contract" ? "contracts" : aiTask === "law_search" ? "laws" : "pleadings";',
-            '    setTemplates([{ id: Date.now().toString(), category: cat, title: aiPrompt.slice(0, 60), content: aiResponse, updatedAt: new Date().toISOString().split("T")[0] }, ...templates]);',
-            '    alert("تم الحفظ في المكتبة!");',
-            '  };',
-            '  const handleSaveTemplate = () => {',
-            '    if (!editTitle.trim() || !editContent.trim()) return;',
-            '    if (selectedItem) {',
-            '      setTemplates(templates.map(t => t.id === selectedItem.id ? { ...t, title: editTitle, content: editContent, category: editCategory } : t));',
-            '      setSelectedItem({ ...selectedItem, title: editTitle, content: editContent, category: editCategory });',
-            '    } else {',
-            '      const n: LegalTemplate = { id: Date.now().toString(), category: editCategory, title: editTitle, content: editContent, updatedAt: new Date().toISOString().split("T")[0] };',
-            '      setTemplates([n, ...templates]); setSelectedItem(n);',
-            '    }',
-            '    setIsEditing(false);',
-            '  };',
-            '  const filtered = templates.filter(t => t.category === activeTab && (t.title.includes(searchQuery) || t.content.includes(searchQuery)));',
-            '  return (',
-            '    <div dir="rtl" className="min-h-screen bg-slate-950 text-slate-100 p-4 font-sans">',
-            '      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-500/30">',
-            '        <div><h1 className="text-xl font-bold text-amber-400">المساعد الذكي ومكتبة الصيغ والقوانين</h1><p className="text-xs text-slate-400">مكتب المستشار/ طلعت مرعي</p></div>',
-            '        <div className="flex gap-2">',
-            '          <button onClick={() => setShowKeyInput(!showKeyInput)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-amber-300 text-sm border border-amber-500/30">🔑 مفتاح الذكاء الاصطناعي</button>',
-            '          {onBack && <button onClick={onBack} className="px-4 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm">العودة للأجندة ↩</button>}',
-            '        </div>',
-            '      </div>',
-            '      {showKeyInput && (',
-            '        <div className="max-w-6xl mx-auto mt-4 p-4 rounded-xl bg-slate-900 border border-amber-500/40">',
-            '          <div className="flex gap-2">',
-            '            <input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="AIzaSy..." className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-left text-sm" />',
-            '            <button onClick={() => saveApiKey(apiKey)} className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm">حفظ</button>',
-            '          </div>',
-            '        </div>',
-            '      )}',
-            '      <div className="max-w-6xl mx-auto flex flex-wrap gap-2 my-4">',
-            '        {[{ id: "ai", label: "🤖 المساعد الذكي" }, { id: "laws", label: "⚖️ أكواد القوانين" }, { id: "contracts", label: "📝 نماذج العقود" }, { id: "pleadings", label: "🏛️ نماذج الصحف" }].map(tab => (',
-            '          <button key={tab.id} onClick={() => { setActiveTab(tab.id as any); setSelectedItem(null); setIsEditing(false); }} className={"px-4 py-2 rounded-xl font-bold text-sm " + (activeTab === tab.id ? "bg-amber-500 text-slate-950" : "bg-slate-900 text-slate-300 border border-slate-800")}>{tab.label}</button>',
-            '        ))}',
-            '      </div>',
-            '      {activeTab === "ai" ? (',
-            '        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4">',
-            '          <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">',
-            '            <div className="grid grid-cols-2 gap-2">',
-            '              {[{ id: "contract", label: "صياغة عقد" }, { id: "pleading", label: "صياغة صحيفة/مذكرة" }, { id: "law_search", label: "استخراج مواد قانونية" }, { id: "defenses", label: "استخراج دفوع" }].map(t => (',
-            '                <button key={t.id} onClick={() => setAiTask(t.id as any)} className={"p-2.5 rounded-xl text-xs font-bold border " + (aiTask === t.id ? "bg-amber-500/20 border-amber-400 text-amber-300" : "bg-slate-950 border-slate-800 text-slate-400")}>{t.label}</button>',
-            '              ))}',
-            '            </div>',
+          $lines = @(
+            'const { app, BrowserWindow } = require("electron");',
+            'const path = require("path");',
+            'function createWindow() {',
+            '  const win = new BrowserWindow({ width: 1280, height: 800, title: "Ajenda", icon: path.join(__dirname, "assets/logo.png"), autoHideMenuBar: true, webPreferences: { contextIsolation: true, nodeIntegration: false } });',
+            '  win.loadFile(path.join(__dirname, "dist/index.html"));',
+            '}',
+            'app.whenReady().then(createWindow);',
+            'app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });'
+          )
+          $lines | Set-Content -Path "electron-main.cjs" -Encoding UTF8
+
+      - name: Build Web App with Relative Paths
+        run: npm run build -- --base=./
+
+      - name: Configure Package.json for Electron
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw -Path "package.json" | ConvertFrom-Json
+          $pkg | Add-Member -NotePropertyName "main" -NotePropertyValue "electron-main.cjs" -Force
+          $pkg | Add-Member -NotePropertyName "build" -NotePropertyValue @{
+            appId = "com.doctorlawer.ajenda"
+            productName = "Ajenda"
+            directories = @{ output = "release-win" }
+            files = @("dist/**/*", "electron-main.cjs", "assets/**/*", "logo.png")
+            win = @{ target = @("portable", "nsis"); icon = "assets/logo.png" }
+            nsis = @{ oneClick = $false; allowToChangeInstallationDirectory = $true }
+          } -Force
+          $pkg | ConvertTo-Json -Depth 10 | Set-Content -Path "package.json" -Encoding UTF8
+
+      - name: Build Windows EXE
+        run: npx electron-builder --win
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ajenda-Windows-EXE
+          path: release-win/*.exe
