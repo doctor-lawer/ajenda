@@ -11,8 +11,14 @@ import {
   Star,
   Loader2,
   Trash2,
+  FileText,
 } from 'lucide-react';
 import { LegalLibraryCategory, LegalLibraryItem } from '../types';
+import {
+  saveLibraryBinaryFile,
+  deleteLibraryBinaryFile,
+  formatFileSize,
+} from '../utils/libraryFilesDB';
 
 interface LibraryItemModalProps {
   isOpen: boolean;
@@ -66,15 +72,28 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
   const [notes, setNotes] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [isFavorite, setIsFavorite] = useState(false);
-  const [attachmentName, setAttachmentName] = useState<string | undefined>(undefined);
-  const [attachmentData, setAttachmentData] = useState<string | undefined>(undefined);
 
+  const [existingAttachmentId, setExistingAttachmentId] = useState<string | undefined>(undefined);
+  const [attachmentName, setAttachmentName] = useState<string | undefined>(undefined);
+  const [attachmentSize, setAttachmentSize] = useState<number | undefined>(undefined);
+  const [attachmentType, setAttachmentType] = useState<string | undefined>(undefined);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [removedOriginalAttachmentId, setRemovedOriginalAttachmentId] = useState<string | undefined>(
+    undefined
+  );
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isGeneratingAI, setIsGeneratingAI] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setAiError(null);
+    setSaveError(null);
+    setPendingFile(null);
+    setRemovedOriginalAttachmentId(undefined);
+
     if (itemToEdit) {
       setCategory(itemToEdit.category);
       setTitle(itemToEdit.title);
@@ -84,8 +103,10 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
       setNotes(itemToEdit.notes || '');
       setTagsText((itemToEdit.tags || []).join('، '));
       setIsFavorite(Boolean(itemToEdit.isFavorite));
+      setExistingAttachmentId(itemToEdit.attachmentId);
       setAttachmentName(itemToEdit.attachmentName);
-      setAttachmentData(itemToEdit.attachmentData);
+      setAttachmentSize(itemToEdit.attachmentSize);
+      setAttachmentType(itemToEdit.attachmentType);
     } else {
       setCategory(defaultCategory);
       setTitle('');
@@ -95,12 +116,16 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
       setNotes('');
       setTagsText('');
       setIsFavorite(false);
+      setExistingAttachmentId(undefined);
       setAttachmentName(undefined);
-      setAttachmentData(undefined);
+      setAttachmentSize(undefined);
+      setAttachmentType(undefined);
     }
   }, [isOpen, itemToEdit, defaultCategory]);
 
   if (!isOpen) return null;
+
+  const hasPdfOrAttachment = Boolean(pendingFile || existingAttachmentId || itemToEdit?.attachmentData);
 
   const handleImportTextFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -122,25 +147,38 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
   const handleAttachPdf = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      alert('حجم الملف المرفق كبير جداً، يرجى اختيار ملف أقل من 4 ميجابايت.');
-      return;
+
+    if (existingAttachmentId) {
+      setRemovedOriginalAttachmentId(existingAttachmentId);
+      setExistingAttachmentId(undefined);
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const dataUri = typeof ev.target?.result === 'string' ? ev.target.result : undefined;
-      if (dataUri) {
-        setAttachmentName(file.name);
-        setAttachmentData(dataUri);
-      }
-    };
-    reader.readAsDataURL(file);
+
+    setPendingFile(file);
+    setAttachmentName(file.name);
+    setAttachmentSize(file.size);
+    setAttachmentType(file.type || 'application/pdf');
+    setSaveError(null);
+
+    if (!title.trim()) {
+      setTitle(file.name.replace(/\.[^/.]+$/, '').replace(/_/g, ' '));
+    }
     e.target.value = '';
+  };
+
+  const handleRemoveAttachment = () => {
+    if (existingAttachmentId) {
+      setRemovedOriginalAttachmentId(existingAttachmentId);
+    }
+    setPendingFile(null);
+    setExistingAttachmentId(undefined);
+    setAttachmentName(undefined);
+    setAttachmentSize(undefined);
+    setAttachmentType(undefined);
   };
 
   const handleDraftWithAI = async () => {
     if (!title.trim() && !content.trim()) {
-      setAiError('اكتب عنوان المادة أو العقد أو الصحيفة أولاً ليقوم الذكاء الصناعي بصياغتها.');
+      setAiError('اكتب عنوان القانون أو العقد أو الصحيفة أولاً ليقوم الذكاء الصناعي بصياغتها.');
       return;
     }
     if (!navigator.onLine) {
@@ -160,7 +198,7 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
 
     const prompt =
       category === 'law_article'
-        ? `اشرح واكتب الصياغة أو المبدأ القانوني المتعلق بـ: "${title}" ${articleNumber ? `(${articleNumber})` : ''} في مجال "${codeOrDomain}". ${content ? `ملاحظات إضافية: ${content}` : ''}`
+        ? `اكتب شرحاً وملخصاً قانونياً منظماً مع أهم المواد والتطبيقات القضائية حول: "${title}" ${articleNumber ? `(${articleNumber})` : ''} في مجال "${codeOrDomain}". ${content ? `ملاحظات إضافية: ${content}` : ''}`
         : category === 'contract_template'
           ? `صُغ لي نموذج عقد قانوني متكامل ومحتَرِف بعنوان: "${title || 'عقد اتفاق'}" في مجال "${codeOrDomain}" مع استخدام أقواس واضحة [ ] للبيانات القابلة للتعبئة. ${content ? `متطلبات خاصة: ${content}` : ''}`
           : `صُغ لي نموذج صحيفة دعوى قضائية رسمية مكتملة الأركان بعنوان: "${title || 'صحيفة دعوى'}" في مجال "${codeOrDomain}" مع أقواس [ ] لبيانات الموكل والخصم والمحكمة. ${content ? `وقائع مطلوبة: ${content}` : ''}`;
@@ -185,38 +223,80 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim()) {
-      alert('يرجى إدخال العنوان والنص الكامل قبل الحفظ.');
+    setSaveError(null);
+
+    if (!title.trim()) {
+      setSaveError('يرجى إدخال عنوان القانون أو الصيغة أولاً.');
       return;
     }
 
-    const now = new Date().toISOString();
-    const tags = tagsText
-      .split(/[،,]/)
-      .map((t) => t.trim())
-      .filter(Boolean);
+    if (!content.trim() && !hasPdfOrAttachment) {
+      setSaveError('يرجى إدخال النص الكامل أو إرفاق ملف PDF.');
+      return;
+    }
 
-    const savedItem: LegalLibraryItem = {
-      id: itemToEdit?.id || `lib-${Date.now()}`,
-      category,
-      title: title.trim(),
-      codeOrDomain: codeOrDomain.trim() || DOMAIN_SUGGESTIONS[category][0],
-      articleNumber: category === 'law_article' ? articleNumber.trim() || undefined : undefined,
-      content: content.trim(),
-      notes: notes.trim() || undefined,
-      tags,
-      isFavorite,
-      isCustom: itemToEdit ? itemToEdit.isCustom : true,
-      attachmentName,
-      attachmentData,
-      createdAt: itemToEdit?.createdAt || now,
-      updatedAt: now,
-    };
+    setIsSaving(true);
+    try {
+      const itemId = itemToEdit?.id || `lib-${Date.now()}`;
+      let finalAttachmentId = existingAttachmentId;
+      let finalAttachmentData = pendingFile ? undefined : itemToEdit?.attachmentData;
 
-    onSave(savedItem);
-    onClose();
+      if (removedOriginalAttachmentId) {
+        await deleteLibraryBinaryFile(removedOriginalAttachmentId).catch(() => {});
+      }
+
+      if (pendingFile) {
+        finalAttachmentId = `file-${itemId}-${Date.now()}`;
+        await saveLibraryBinaryFile(finalAttachmentId, pendingFile, pendingFile.name);
+        finalAttachmentData = undefined;
+      } else if (!attachmentName) {
+        finalAttachmentId = undefined;
+        finalAttachmentData = undefined;
+      }
+
+      const now = new Date().toISOString();
+      const tags = tagsText
+        .split(/[،,]/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      const finalContent =
+        content.trim() ||
+        `ملف PDF مرفق: ${attachmentName || title.trim()}${attachmentSize ? ` (${formatFileSize(attachmentSize)})` : ''}\nيمكنك فتح الملف ومعاينته مباشرة من زر «معاينة PDF» بالأسفل.`;
+
+      const savedItem: LegalLibraryItem = {
+        id: itemId,
+        category,
+        title: title.trim(),
+        codeOrDomain: codeOrDomain.trim() || DOMAIN_SUGGESTIONS[category][0],
+        articleNumber: category === 'law_article' ? articleNumber.trim() || undefined : undefined,
+        content: finalContent,
+        notes: notes.trim() || undefined,
+        tags,
+        isFavorite,
+        isCustom: itemToEdit ? itemToEdit.isCustom : true,
+        attachmentId: finalAttachmentId,
+        attachmentName,
+        attachmentSize,
+        attachmentType,
+        attachmentData: finalAttachmentData,
+        createdAt: itemToEdit?.createdAt || now,
+        updatedAt: now,
+      };
+
+      onSave(savedItem);
+      onClose();
+    } catch (err: unknown) {
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'تعذر حفظ الملف في الذاكرة المحلية للجهاز.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -236,10 +316,20 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-black text-white">
-                {itemToEdit ? 'تعديل مرجع في المكتبة القانونية' : 'إضافة مادة قانونية / صيغة عقد / صحيفة دعوى'}
+                {itemToEdit
+                  ? category === 'law_article'
+                    ? 'تعديل قانون في المكتبة'
+                    : category === 'contract_template'
+                      ? 'تعديل صيغة عقد'
+                      : 'تعديل صحيفة دعوى'
+                  : category === 'law_article'
+                    ? 'إضافة قانون جديد (PDF أو نص)'
+                    : category === 'contract_template'
+                      ? 'إضافة صيغة عقد جديدة'
+                      : 'إضافة صحيفة دعوى جديدة'}
               </h3>
               <p className="text-[11px] text-slate-400">
-                يُحفظ في المكتبة الشخصية للعمل والرجوع إليه بدون إنترنت
+                يدعم إضافة ملفات PDF كبيرة الحجم (أكبر من 4 ميجابايت) وحفظها محلياً بدون إنترنت
               </p>
             </div>
           </div>
@@ -255,7 +345,7 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
           {/* Category Picker */}
           <div className="grid grid-cols-3 gap-2">
             {[
-              { id: 'law_article' as LegalLibraryCategory, label: 'مادة قانونية', icon: BookOpen },
+              { id: 'law_article' as LegalLibraryCategory, label: 'إضافة قانون', icon: BookOpen },
               { id: 'contract_template' as LegalLibraryCategory, label: 'صيغة عقد', icon: FileSignature },
               { id: 'lawsuit_petition' as LegalLibraryCategory, label: 'صحيفة دعوى', icon: ScrollText },
             ].map((cat) => {
@@ -284,12 +374,61 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
             })}
           </div>
 
-          {/* Title + Article Number */}
+          {/* Large PDF Upload Box (Prominent for Adding Full Laws as PDF > 4MB) */}
+          <div className="bg-slate-950/80 border border-amber-500/30 rounded-2xl p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-300">
+                <FileText className="w-4 h-4" />
+                <span>إرفاق ملف PDF للقانون أو الصيغة (يدعم الملفات الكبيرة &gt; 4 ميجابايت)</span>
+              </div>
+
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer shadow transition-colors">
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>{attachmentName ? 'تغيير ملف PDF' : 'اختيار ملف PDF'}</span>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf,image/*"
+                  onChange={handleAttachPdf}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {attachmentName ? (
+              <div className="flex items-center justify-between gap-2 bg-emerald-950/35 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold text-emerald-200 truncate">{attachmentName}</div>
+                    {attachmentSize ? (
+                      <div className="text-[10px] text-emerald-300/80">
+                        الحجم: {formatFileSize(attachmentSize)} • محفوظ بقاعدة الملفات الكبيرة بدون حد 4 ميجا
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveAttachment}
+                  className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-950/50 hover:text-rose-300 shrink-0"
+                  title="إزالة الملف المرفق"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                يمكنك رفع ملف قانون كامل بصيغة PDF (حتى 10 أو 50 ميجابايت وأكثر) وسيُحفظ على جهازك للمعاينة والبحث بدون إنترنت دون الحاجة لكتابة النص يدوياً.
+              </p>
+            )}
+          </div>
+
+          {/* Title + Law/Article Number */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className={category === 'law_article' ? 'sm:col-span-2' : 'sm:col-span-3'}>
               <label className="block text-xs font-bold text-slate-300 mb-1">
                 {category === 'law_article'
-                  ? 'عنوان المادة أو الموضوع القانوني *'
+                  ? 'اسم أو عنوان القانون *'
                   : category === 'contract_template'
                     ? 'اسم صيغة العقد *'
                     : 'عنوان صحيفة الدعوى *'}
@@ -301,7 +440,7 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={
                   category === 'law_article'
-                    ? 'مثال: التعويض عن الإخلال بالالتزام التعاقدي'
+                    ? 'مثال: القانون المدني الكامل أو قانون الإيجارات أو قانون العمل'
                     : category === 'contract_template'
                       ? 'مثال: عقد شراكة وتأسيس شركة تضامن'
                       : 'مثال: صحيفة دعوى إخلاء لعدم سداد الأجرة'
@@ -313,13 +452,13 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
             {category === 'law_article' && (
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">
-                  رقم المادة
+                  رقم القانون / المادة
                 </label>
                 <input
                   type="text"
                   value={articleNumber}
                   onChange={(e) => setArticleNumber(e.target.value)}
-                  placeholder="مثال: المادة 163"
+                  placeholder="مثال: قانون 131 لسنة 1948"
                   className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
                 />
               </div>
@@ -330,7 +469,7 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">
-                {category === 'law_article' ? 'اسم القانون / التشريع' : 'التصنيف / المجال'}
+                {category === 'law_article' ? 'تصنيف القانون / الفرع' : 'التصنيف / المجال'}
               </label>
               <input
                 type="text"
@@ -354,7 +493,7 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
                 type="text"
                 value={tagsText}
                 onChange={(e) => setTagsText(e.target.value)}
-                placeholder="مثال: تعويض، مدني، فسخ، إخلاء"
+                placeholder="مثال: مدني، عقوبات، تعويض، إخلاء"
                 className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
               />
             </div>
@@ -364,7 +503,9 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-slate-300">
-                النص الكامل *
+                {hasPdfOrAttachment
+                  ? 'نص أو فهرس مختصر (اختياري لوجود ملف PDF مرفق)'
+                  : 'النص الكامل *'}
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold cursor-pointer">
@@ -402,11 +543,15 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
             )}
 
             <textarea
-              required
-              rows={9}
+              required={!hasPdfOrAttachment}
+              rows={7}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="اكتب نص المادة القانونية أو صيغة العقد أو صحيفة الدعوى هنا..."
+              placeholder={
+                hasPdfOrAttachment
+                  ? 'يمكنك ترك هذا الحقل فارغاً عند إرفاق ملف PDF، أو كتابة وصف مختصر لمحتوى القانون...'
+                  : 'اكتب نص القانون أو صيغة العقد أو صحيفة الدعوى هنا...'
+              }
               className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl p-3 text-xs sm:text-sm text-slate-100 leading-relaxed focus:outline-none"
             />
           </div>
@@ -414,48 +559,19 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
           {/* Notes */}
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">
-              ملاحظات عملية أو أحكام نقض مرتبطة (اختياري)
+              ملاحظات عملية أو تعديلات تشريعية مرتبطة (اختياري)
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="مثال: تنبيهات إجرائية أو مستندات يجب إرفاقها..."
+              placeholder="مثال: آخر التعديلات، أحكام النقض المرتبطة، أو تنبيهات العمل..."
               className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none"
             />
           </div>
 
-          {/* Attachment & Favorite */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold cursor-pointer">
-                <Paperclip className="w-3.5 h-3.5 text-amber-400" />
-                <span>{attachmentName ? 'تغيير ملف PDF المرفق' : 'إرفاق ملف PDF مرجعي (اختياري)'}</span>
-                <input
-                  type="file"
-                  accept="application/pdf,image/*"
-                  onChange={handleAttachPdf}
-                  className="hidden"
-                />
-              </label>
-              {attachmentName && (
-                <div className="flex items-center gap-1 text-[11px] text-emerald-300 bg-emerald-950/30 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
-                  <span className="truncate max-w-[140px]">{attachmentName}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAttachmentName(undefined);
-                      setAttachmentData(undefined);
-                    }}
-                    className="text-rose-400 hover:text-rose-300"
-                    title="إزالة المرفق"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
-
+          {/* Favorite Toggle */}
+          <div className="flex items-center justify-between pt-1">
             <button
               type="button"
               onClick={() => setIsFavorite((prev) => !prev)}
@@ -470,21 +586,38 @@ export const LibraryItemModal: React.FC<LibraryItemModalProps> = ({
             </button>
           </div>
 
+          {saveError && (
+            <p className="text-xs text-rose-300 bg-rose-950/40 border border-rose-500/40 rounded-xl px-3 py-2 font-bold">
+              {saveError}
+            </p>
+          )}
+
           {/* Actions */}
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
             <button
               type="button"
               onClick={onClose}
+              disabled={isSaving}
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
             >
               إلغاء
             </button>
             <button
               type="submit"
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow"
+              disabled={isSaving}
+              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shadow disabled:opacity-60"
             >
-              <Save className="w-4 h-4" />
-              <span>{itemToEdit ? 'حفظ التعديلات' : 'إضافة للمكتبة'}</span>
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>جارٍ الحفظ...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  <span>{itemToEdit ? 'حفظ التعديلات' : 'حفظ في المكتبة'}</span>
+                </>
+              )}
             </button>
           </div>
         </form>

@@ -1,22 +1,21 @@
-import React, { useState } from 'react';
-import { 
-  FileText, 
-  Upload, 
-  Download, 
-  Trash2, 
-  Eye, 
-  X, 
-  Plus, 
-  File, 
-  FileCheck, 
-  FolderPlus,
-  Calendar,
+import React, { useState, useEffect } from 'react';
+import {
+  FileText,
+  Upload,
+  Download,
+  Trash2,
+  Eye,
+  X,
+  File,
   ExternalLink,
-  Printer,
-  Sparkles
 } from 'lucide-react';
 import { LegalCase, CaseAttachment } from '../types';
-import { formatArabicDate } from '../utils/notificationEngine';
+import {
+  saveLibraryBinaryFile,
+  getLibraryBinaryFile,
+  deleteLibraryBinaryFile,
+  formatFileSize as formatBinaryFileSize,
+} from '../utils/libraryFilesDB';
 
 interface DocumentManagerProps {
   legalCase: LegalCase;
@@ -40,36 +39,76 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
   const attachments = legalCase.attachments || [];
 
   const [isUploading, setIsUploading] = useState<boolean>(false);
-  const [selectedCategory, setSelectedCategory] = useState<CaseAttachment['category']>('صحيفة دعوى');
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] =
+    useState<CaseAttachment['category']>('صحيفة دعوى');
   const [docCustomName, setDocCustomName] = useState<string>('');
   const [docNotes, setDocNotes] = useState<string>('');
   const [previewDoc, setPreviewDoc] = useState<CaseAttachment | null>(null);
+  const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
   const [activeFilterCategory, setActiveFilterCategory] = useState<string>('all');
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  useEffect(() => {
+    let revoked = false;
+    let objUrl: string | null = null;
+
+    async function loadPreviewUrl() {
+      if (!previewDoc) {
+        setPreviewObjectUrl(null);
+        return;
+      }
+      if (previewDoc.attachmentId) {
+        try {
+          const rec = await getLibraryBinaryFile(previewDoc.attachmentId);
+          if (revoked) return;
+          if (rec?.blob) {
+            objUrl = URL.createObjectURL(rec.blob);
+            setPreviewObjectUrl(objUrl);
+            return;
+          }
+        } catch (err) {
+          console.error('Failed to load attachment from IndexedDB:', err);
+        }
+      }
+      if (!revoked) {
+        setPreviewObjectUrl(previewDoc.fileData || null);
+      }
+    }
+
+    loadPreviewUrl();
+
+    return () => {
+      revoked = true;
+      if (objUrl) {
+        URL.revokeObjectURL(objUrl);
+      }
+    };
+  }, [previewDoc]);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Check size limit (max 15MB for fast localStorage performance)
-    if (file.size > 15 * 1024 * 1024) {
-      alert('حجم الملف كبير جداً (الحد الأقصى 15 ميجابايت). يرجى اختيار ملف أصغر حجماً.');
-      return;
-    }
-
     setIsUploading(true);
+    setUploadError(null);
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const base64Data = event.target?.result as string;
+    try {
+      const docId = `doc-${Date.now()}`;
+      const attachmentId = `case-file-${docId}`;
+      await saveLibraryBinaryFile(attachmentId, file, file.name);
 
       const newAttachment: CaseAttachment = {
-        id: `doc-${Date.now()}`,
+        id: docId,
         name: docCustomName.trim() || file.name.replace(/\.[^/.]+$/, ''),
         category: selectedCategory,
-        fileType: file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream'),
+        fileType:
+          file.type ||
+          (file.name.toLowerCase().endsWith('.pdf')
+            ? 'application/pdf'
+            : 'application/octet-stream'),
         fileName: file.name,
         fileSize: file.size,
-        fileData: base64Data,
+        attachmentId,
         uploadDate: new Date().toISOString().split('T')[0],
         notes: docNotes.trim() || undefined,
       };
@@ -82,25 +121,28 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
       };
 
       onUpdateCase(updatedCase);
-      setIsUploading(false);
       setDocCustomName('');
       setDocNotes('');
-      // Reset input
-      e.target.value = '';
-    };
-
-    reader.onerror = () => {
-      alert('تعذر قراءة الملف. يرجى المحاولة مرة أخرى.');
+    } catch (err: unknown) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : 'تعذر حفظ الملف في الذاكرة المحلية.'
+      );
+    } finally {
       setIsUploading(false);
-    };
-
-    reader.readAsDataURL(file);
+      e.target.value = '';
+    }
   };
 
-  const handleDeleteAttachment = (docId: string, docName: string) => {
-    if (!window.confirm(`هل أنت متأكد من حذف المستند: "${docName}"؟`)) return;
+  const handleDeleteAttachment = async (doc: CaseAttachment) => {
+    if (!window.confirm(`هل أنت متأكد من حذف المستند: "${doc.name}"؟`)) return;
 
-    const updatedAttachments = attachments.filter((item) => item.id !== docId);
+    if (doc.attachmentId) {
+      await deleteLibraryBinaryFile(doc.attachmentId).catch(() => {});
+    }
+
+    const updatedAttachments = attachments.filter((item) => item.id !== doc.id);
     const updatedCase: LegalCase = {
       ...legalCase,
       attachments: updatedAttachments,
@@ -108,27 +150,42 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
     };
 
     onUpdateCase(updatedCase);
-    if (previewDoc?.id === docId) {
+    if (previewDoc?.id === doc.id) {
       setPreviewDoc(null);
     }
   };
 
-  const handleDownload = (doc: CaseAttachment) => {
+  const handleDownload = async (doc: CaseAttachment) => {
+    let href = doc.fileData || '';
+    let tempObjUrl: string | null = null;
+
+    if (doc.attachmentId) {
+      try {
+        const rec = await getLibraryBinaryFile(doc.attachmentId);
+        if (rec?.blob) {
+          tempObjUrl = URL.createObjectURL(rec.blob);
+          href = tempObjUrl;
+        }
+      } catch (err) {
+        console.error('Failed to download attachment:', err);
+      }
+    }
+
+    if (!href) return;
     const link = document.createElement('a');
-    link.href = doc.fileData;
+    link.href = href;
     link.download = doc.fileName || `${doc.name}.pdf`;
     document.body.appendChild(link);
     link.click();
     link.remove();
+
+    if (tempObjUrl) {
+      setTimeout(() => URL.revokeObjectURL(tempObjUrl!), 5000);
+    }
   };
 
-  // Helper to format bytes
   const formatFileSize = (bytes: number) => {
-    if (!bytes) return '0 B';
-    const k = 1024;
-    const sizes = ['بايت', 'كيلوبايت', 'ميجابايت'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    return formatBinaryFileSize(bytes) || '0 B';
   };
 
   const filteredAttachments = attachments.filter((doc) => {
@@ -150,7 +207,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                 إضافة مستند أو ملف PDF جديد إلى ملف الدعوى
               </h4>
               <p className="text-xs text-slate-400">
-                يدعم ملفات PDF، حوافظ المستندات، مذكرات الدفاع، والتوكيلات (تُحفظ أوفلاين)
+                يدعم ملفات PDF الكبيرة (&gt; 4 ميجابايت)، حوافظ المستندات، مذكرات الدفاع، والتوكيلات أوفلاين
               </p>
             </div>
           </div>
@@ -161,7 +218,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
             <label className="text-[11px] text-slate-300 block mb-1">تصنيف المستند</label>
             <select
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value as any)}
+              onChange={(e) => setSelectedCategory(e.target.value as CaseAttachment['category'])}
               className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
             >
               {CATEGORIES.map((c) => (
@@ -191,6 +248,12 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
           </div>
         </div>
 
+        {uploadError && (
+          <p className="text-xs text-rose-300 bg-rose-950/40 border border-rose-500/40 rounded-xl px-3 py-2 font-bold">
+            {uploadError}
+          </p>
+        )}
+
         {/* Drag & Click Upload Area */}
         <div className="relative border-2 border-dashed border-amber-500/40 hover:border-amber-400 bg-slate-900/60 rounded-xl p-4 sm:p-6 text-center transition-all cursor-pointer">
           <input
@@ -205,10 +268,10 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
               <FileText className="w-6 h-6" />
             </div>
             <div className="text-xs sm:text-sm font-bold text-slate-200">
-              {isUploading ? 'جارٍ تحميل ومعالجة المستند...' : 'انقر هنا لاختيار ملف PDF أو مستند من هاتفك / جهازك'}
+              {isUploading ? 'جارٍ حفظ ومعالجة المستند...' : 'انقر هنا لاختيار ملف PDF (حتى الأحجام الكبيرة > 4 ميجا) أو مستند'}
             </div>
             <p className="text-[11px] text-slate-400">
-              يقبل ملفات PDF، الصور، والمستندات • تحفظ أوفلاين بذاكرة الهاتف للمراجعة في أي وقت
+              يقبل ملفات PDF الكبيرة، الصور، والمستندات • تُحفظ في قاعدة البيانات المحلية أوفلاين بدون قيود
             </p>
           </div>
         </div>
@@ -271,9 +334,9 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
-                        isPDF 
-                          ? 'bg-rose-950/40 border border-rose-800/40 text-rose-400' 
-                          : isImage 
+                        isPDF
+                          ? 'bg-rose-950/40 border border-rose-800/40 text-rose-400'
+                          : isImage
                           ? 'bg-cyan-950/40 border border-cyan-800/40 text-cyan-400'
                           : 'bg-amber-950/40 border border-amber-800/40 text-amber-400'
                       }`}>
@@ -290,7 +353,7 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
                     </div>
 
                     <button
-                      onClick={() => handleDeleteAttachment(doc.id, doc.name)}
+                      onClick={() => handleDeleteAttachment(doc)}
                       title="حذف المستند"
                       className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition-colors"
                     >
@@ -343,28 +406,39 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md">
           <div className="relative w-full max-w-4xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl flex flex-col h-[90vh] overflow-hidden">
             {/* Header */}
-            <div className="px-5 py-3.5 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold text-xs border border-rose-500/30">
+            <div className="px-5 py-3.5 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold text-xs border border-rose-500/30 shrink-0">
                   PDF
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h4 className="text-sm sm:text-base font-bold text-white truncate max-w-md">
                     {previewDoc.name}
                   </h4>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-slate-400 block truncate">
                     {previewDoc.category} • {previewDoc.fileName} ({formatFileSize(previewDoc.fileSize)})
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
+                {previewObjectUrl && (
+                  <a
+                    href={previewObjectUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">فتح في تبويب</span>
+                  </a>
+                )}
                 <button
                   onClick={() => handleDownload(previewDoc)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>تنزيل الملف</span>
+                  <span>تنزيل</span>
                 </button>
                 <button
                   onClick={() => setPreviewDoc(null)}
@@ -377,15 +451,18 @@ export const DocumentManager: React.FC<DocumentManagerProps> = ({
 
             {/* Preview Frame */}
             <div className="flex-1 bg-slate-950 overflow-auto p-2 sm:p-4 flex items-center justify-center">
-              {previewDoc.fileType === 'application/pdf' || previewDoc.fileName?.toLowerCase().endsWith('.pdf') ? (
+              {!previewObjectUrl ? (
+                <div className="text-xs text-slate-400">جارٍ تجهيز معاينة الملف...</div>
+              ) : previewDoc.fileType === 'application/pdf' ||
+                previewDoc.fileName?.toLowerCase().endsWith('.pdf') ? (
                 <iframe
-                  src={previewDoc.fileData}
+                  src={previewObjectUrl}
                   title={previewDoc.name}
                   className="w-full h-full rounded-xl border border-slate-800 bg-white"
                 />
               ) : previewDoc.fileType?.startsWith('image/') ? (
                 <img
-                  src={previewDoc.fileData}
+                  src={previewObjectUrl}
                   alt={previewDoc.name}
                   className="max-w-full max-h-full object-contain rounded-xl shadow-lg"
                 />

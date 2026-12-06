@@ -16,7 +16,7 @@ export default defineConfig(() => {
       VitePWA({
         disable: isNativeBuild,
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
+        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'assets/aistudio/logo_a5727881.png'],
         manifest: {
           id: '/',
           name: 'المفكرة القضائية للمحامي',
@@ -84,10 +84,11 @@ export default defineConfig(() => {
               },
             },
           ],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
     ],

@@ -199,9 +199,11 @@ export const MobileInstallModal: React.FC<MobileInstallModalProps> = ({
         {/* Header */}
         <div className="bg-gradient-to-r from-amber-950/70 via-slate-900 to-slate-900 px-5 py-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/40">
-              <Package className="w-5 h-5" />
-            </div>
+            <img
+              src="./assets/aistudio/logo_a5727881.png"
+              alt="شعار البرنامج"
+              className="w-11 h-11 rounded-2xl object-cover border border-amber-500/50 shadow shrink-0"
+            />
             <div>
               <h3 className="text-base sm:text-lg font-black text-white">
                 تصدير وتنزيل التطبيق لويندوز (.EXE) وأندرويد (.APK)

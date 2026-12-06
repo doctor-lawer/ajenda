@@ -44,7 +44,7 @@ const AI_MODES: Array<{
     id: 'ask',
     label: 'استشارة وبحث قانوني',
     description: 'اسأل عن المواد القانونية، الدفوع، ومواعيد الطعن والإجراءات',
-    placeholder: 'اكتب استشارتك القانونية أو اسأل عن مادة قانونية معينة...',
+    placeholder: 'اكتب استشارتك القانونية أو اسأل عن قانون أو مادة معينة...',
     icon: Scale,
     suggestions: [
       'ما هي الدفوع الشكلية والموضوعية في دعوى التعويض عن الإخلال بعقد؟',
@@ -323,7 +323,7 @@ export const LegalAIView: React.FC<LegalAIViewProps> = ({
               المستشار القانوني بالذكاء الصناعي
             </h2>
             <p className="text-xs text-slate-300">
-              صياغة صحف الدعاوى والعقود، شرح مواد القوانين، وتحليل قضايا المفكرة بضغطة زر
+              صياغة صحف الدعاوى والعقود، شرح القوانين، وتحليل قضايا المفكرة بضغطة زر
             </p>
           </div>
         </div>
@@ -400,7 +400,7 @@ export const LegalAIView: React.FC<LegalAIViewProps> = ({
         <div>
           <label className="flex items-center gap-1.5 text-[11px] font-bold text-cyan-300 mb-1">
             <BookOpen className="w-3.5 h-3.5" />
-            <span>ربط مادة أو صيغة من المكتبة (اختياري):</span>
+            <span>ربط قانون أو صيغة من المكتبة (اختياري):</span>
           </label>
           <select
             value={selectedLibraryId}

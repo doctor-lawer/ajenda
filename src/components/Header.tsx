@@ -62,11 +62,13 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
-        {/* Brand & Scales of Justice */}
+        {/* Brand & Custom Judicial Emblem */}
         <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-tr from-amber-600 via-amber-500 to-amber-300 flex items-center justify-center shadow-md shadow-amber-500/20 text-slate-950 font-bold">
-            <Scale className="w-6 h-6 text-slate-950" />
-          </div>
+          <img
+            src="./assets/aistudio/logo_a5727881.png"
+            alt="شعار المفكرة القضائية والمكتبة القانونية الشاملة"
+            className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl object-cover border border-amber-500/60 shadow-md shadow-amber-500/25 shrink-0"
+          />
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base sm:text-lg font-black text-slate-100 tracking-tight flex items-center gap-1.5">
@@ -113,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
           {onOpenLibrary && (
             <button
               onClick={onOpenLibrary}
-              title="المكتبة القانونية (مواد القوانين، صيغ العقود، صحف الدعاوى)"
+              title="المكتبة القانونية (القوانين، صيغ العقود، صحف الدعاوى)"
               className="hidden lg:flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 transition-all active:scale-95"
             >
               <BookOpen className="w-4 h-4 text-amber-400" />

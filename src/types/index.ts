@@ -80,7 +80,8 @@ export interface CaseAttachment {
   fileType: string;           // application/pdf, image/jpeg, etc.
   fileName: string;           // e.g. lawsuit_petition.pdf
   fileSize: number;           // bytes
-  fileData: string;           // Base64 data URI for offline viewing & download
+  fileData?: string;          // Base64 data URI (for legacy/small attachments)
+  attachmentId?: string;      // IndexedDB key for large files (> 4MB)
   uploadDate: string;         // YYYY-MM-DD
   notes?: string;             // ملاحظات على المستند
 }
@@ -149,7 +150,10 @@ export interface LegalLibraryItem {
   tags?: string[];
   isFavorite?: boolean;
   isCustom?: boolean;
+  attachmentId?: string;
   attachmentName?: string;
+  attachmentSize?: number;
+  attachmentType?: string;
   attachmentData?: string;
   createdAt: string;
   updatedAt: string;

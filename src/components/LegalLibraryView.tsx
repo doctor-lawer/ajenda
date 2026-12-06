@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   BookOpen,
   FileSignature,
@@ -17,6 +17,10 @@ import {
   Paperclip,
   UserCheck,
   RotateCcw,
+  Eye,
+  EyeOff,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 import { LegalCase, LegalLibraryCategory, LegalLibraryItem } from '../types';
 import { LibraryItemModal } from './LibraryItemModal';
@@ -25,6 +29,11 @@ import {
   importLibraryJSON,
   resetSampleLibraryItems,
 } from '../utils/libraryStorage';
+import {
+  getLibraryBinaryFile,
+  deleteLibraryBinaryFile,
+  formatFileSize,
+} from '../utils/libraryFilesDB';
 
 interface LegalLibraryViewProps {
   items: LegalLibraryItem[];
@@ -39,7 +48,7 @@ function getCategoryMeta(cat: LegalLibraryCategory) {
   switch (cat) {
     case 'law_article':
       return {
-        label: 'مادة قانونية',
+        label: 'قانون',
         badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
         icon: BookOpen,
       };
@@ -75,6 +84,11 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
   const [defaultModalCategory, setDefaultModalCategory] =
     useState<LegalLibraryCategory>('law_article');
 
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [showPdfPreview, setShowPdfPreview] = useState<boolean>(false);
+  const [loadedPdfMime, setLoadedPdfMime] = useState<string>('application/pdf');
+  const [importMessage, setImportMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
   const counts = useMemo(
     () => ({
       all: items.length,
@@ -103,6 +117,7 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
         item.codeOrDomain.toLowerCase().includes(q) ||
         (item.articleNumber || '').toLowerCase().includes(q) ||
         item.content.toLowerCase().includes(q) ||
+        (item.attachmentName || '').toLowerCase().includes(q) ||
         (item.notes || '').toLowerCase().includes(q) ||
         (item.tags || []).some((t) => t.toLowerCase().includes(q))
       );
@@ -111,6 +126,59 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
 
   const activeItem =
     filteredItems.find((i) => i.id === selectedId) || filteredItems[0] || null;
+
+  // Load binary PDF/image attachment into an Object URL whenever activeItem changes
+  useEffect(() => {
+    let revoked = false;
+    let currentObjectUrl: string | null = null;
+    setShowPdfPreview(false);
+
+    async function loadAttachment() {
+      if (!activeItem) {
+        setPdfPreviewUrl(null);
+        return;
+      }
+
+      if (activeItem.attachmentId) {
+        try {
+          const record = await getLibraryBinaryFile(activeItem.attachmentId);
+          if (revoked) return;
+          if (record?.blob) {
+            currentObjectUrl = URL.createObjectURL(record.blob);
+            setLoadedPdfMime(record.type || 'application/pdf');
+            setPdfPreviewUrl(currentObjectUrl);
+            if (activeItem.content.startsWith('ملف PDF مرفق:')) {
+              setShowPdfPreview(true);
+            }
+            return;
+          }
+        } catch (err) {
+          console.error('Error loading binary PDF from IndexedDB:', err);
+        }
+      }
+
+      if (activeItem.attachmentData) {
+        if (!revoked) {
+          setLoadedPdfMime(activeItem.attachmentType || 'application/pdf');
+          setPdfPreviewUrl(activeItem.attachmentData);
+        }
+        return;
+      }
+
+      if (!revoked) {
+        setPdfPreviewUrl(null);
+      }
+    }
+
+    loadAttachment();
+
+    return () => {
+      revoked = true;
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+      }
+    };
+  }, [activeItem?.id, activeItem?.attachmentId, activeItem?.attachmentData, activeItem?.attachmentType]);
 
   const filledContent = useMemo(() => {
     if (!activeItem) return '';
@@ -138,11 +206,14 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
     setSelectedId(saved.id);
   };
 
-  const handleDeleteItem = (id: string) => {
+  const handleDeleteItem = async (item: LegalLibraryItem) => {
     if (!window.confirm('هل أنت متأكد من حذف هذا المرجع من المكتبة؟')) return;
-    const updated = items.filter((i) => i.id !== id);
+    if (item.attachmentId) {
+      await deleteLibraryBinaryFile(item.attachmentId).catch(() => {});
+    }
+    const updated = items.filter((i) => i.id !== item.id);
     onUpdateItems(updated);
-    if (selectedId === id) {
+    if (selectedId === item.id) {
       setSelectedId(updated[0]?.id || '');
     }
   };
@@ -181,17 +252,20 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
       const loaded = await importLibraryJSON(file);
       onUpdateItems(loaded);
       setSelectedId(loaded[0]?.id || '');
-      alert(`تم استيراد ${loaded.length} مرجعاً إلى المكتبة القانونية بنجاح.`);
+      setImportMessage({ type: 'ok', text: `تم استيراد ${loaded.length} مرجعاً إلى المكتبة القانونية بنجاح.` });
+      setTimeout(() => setImportMessage(null), 4000);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'فشل استيراد الملف');
+      setImportMessage({ type: 'err', text: err instanceof Error ? err.message : 'فشل استيراد الملف' });
+      setTimeout(() => setImportMessage(null), 4000);
     }
     e.target.value = '';
   };
 
   const handleDownloadAttachment = (item: LegalLibraryItem) => {
-    if (!item.attachmentData || !item.attachmentName) return;
+    const href = pdfPreviewUrl || item.attachmentData;
+    if (!href || !item.attachmentName) return;
     const a = document.createElement('a');
-    a.href = item.attachmentData;
+    a.href = href;
     a.download = item.attachmentName;
     document.body.appendChild(a);
     a.click();
@@ -211,15 +285,17 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center border border-amber-500/30">
-            <BookOpen className="w-6 h-6" />
-          </div>
+          <img
+            src="./assets/aistudio/logo_a5727881.png"
+            alt="شعار المكتبة القانونية الشاملة"
+            className="w-12 h-12 rounded-xl object-cover border border-amber-500/40 shadow"
+          />
           <div>
             <h2 className="text-base sm:text-lg font-black text-white">
-              المكتبة القانونية ومصرف الصيغ
+              المكتبة القانونية الشاملة ومصرف الصيغ
             </h2>
             <p className="text-xs text-slate-300">
-              موسوعتك الخاصة لمواد القوانين، صيغ العقود، وصحف الدعاوى (تعمل بدون إنترنت)
+              أضف القوانين الكاملة بصيغة PDF (بأي حجم حتى &gt; 4 ميجابايت)، صيغ العقود، وصحف الدعاوى بدون إنترنت
             </p>
           </div>
         </div>
@@ -246,21 +322,45 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
           </label>
 
           <button
-            onClick={() => handleOpenAddModal()}
+            onClick={() => handleOpenAddModal('law_article')}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow-md shadow-amber-500/20"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>إضافة مادة / صيغة / صحيفة</span>
+            <span>إضافة قانون</span>
+          </button>
+
+          <button
+            onClick={() =>
+              handleOpenAddModal(
+                filter === 'lawsuit_petition' ? 'lawsuit_petition' : 'contract_template'
+              )
+            }
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 font-bold text-xs"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>إضافة صيغة / صحيفة</span>
           </button>
         </div>
       </div>
+
+      {importMessage && (
+        <div
+          className={`rounded-xl px-4 py-2.5 text-xs font-bold border ${
+            importMessage.type === 'ok'
+              ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+              : 'bg-rose-950/40 border-rose-500/40 text-rose-300'
+          }`}
+        >
+          {importMessage.text}
+        </div>
+      )}
 
       {/* Category Filter Tabs & Search */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           {[
             { id: 'all' as LibraryFilter, label: `الكل (${counts.all})` },
-            { id: 'law_article' as LibraryFilter, label: `مواد القوانين (${counts.law_article})` },
+            { id: 'law_article' as LibraryFilter, label: `القوانين (${counts.law_article})` },
             {
               id: 'contract_template' as LibraryFilter,
               label: `صيغ العقود (${counts.contract_template})`,
@@ -291,7 +391,7 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="ابحث برقم المادة، اسم القانون، نوع العقد، صحيفة الدعوى، أو أي كلمة داخل النص..."
+            placeholder="ابحث باسم القانون، رقم المادة، نوع العقد، صحيفة الدعوى، اسم ملف PDF، أو أي كلمة..."
             className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl pr-9 pl-4 py-2.5 text-xs sm:text-sm text-white focus:outline-none"
           />
         </div>
@@ -299,8 +399,8 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
 
       {/* Master-Detail Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left / Right Sidebar List */}
-        <div className="lg:col-span-5 space-y-2 max-h-[640px] overflow-y-auto pr-0.5">
+        {/* Sidebar List */}
+        <div className="lg:col-span-5 space-y-2 max-h-[680px] overflow-y-auto pr-0.5">
           {filteredItems.length === 0 ? (
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-3">
               <p className="text-sm text-slate-400">
@@ -311,7 +411,7 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs"
               >
                 <Plus className="w-4 h-4" />
-                <span>أضف مرجعاً جديداً الآن</span>
+                <span>أضف قانوناً أو مرجعاً جديداً</span>
               </button>
             </div>
           ) : (
@@ -342,6 +442,12 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
                           {item.articleNumber}
                         </span>
                       )}
+                      {item.attachmentName && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                          <FileText className="w-2.5 h-2.5" />
+                          PDF {item.attachmentSize ? `• ${formatFileSize(item.attachmentSize)}` : ''}
+                        </span>
+                      )}
                     </div>
 
                     <button
@@ -366,7 +472,6 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
                   </h3>
                   <p className="text-[11px] text-slate-400 mt-1">
                     {item.codeOrDomain}
-                    {item.attachmentName && ' • مرفق PDF'}
                   </p>
                 </div>
               );
@@ -415,7 +520,7 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
                     <Edit3 className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => handleDeleteItem(activeItem.id)}
+                    onClick={() => handleDeleteItem(activeItem)}
                     className="p-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30"
                     title="حذف"
                   >
@@ -423,6 +528,86 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Large PDF Attachment Card + Embedded Viewer */}
+              {activeItem.attachmentName && (
+                <div className="bg-slate-950 border border-cyan-500/30 rounded-2xl p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-cyan-300 font-bold min-w-0">
+                      <Paperclip className="w-4 h-4 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="truncate">{activeItem.attachmentName}</div>
+                        {activeItem.attachmentSize ? (
+                          <div className="text-[10px] text-slate-400 font-normal">
+                            الحجم: {formatFileSize(activeItem.attachmentSize)}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {pdfPreviewUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setShowPdfPreview((p) => !p)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold"
+                        >
+                          {showPdfPreview ? (
+                            <>
+                              <EyeOff className="w-3.5 h-3.5" />
+                              <span>إخفاء المعاينة</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>معاينة PDF</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                      {pdfPreviewUrl && (
+                        <a
+                          href={pdfPreviewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-amber-400" />
+                          <span>فتح PDF</span>
+                        </a>
+                      )}
+                      {pdfPreviewUrl && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadAttachment(activeItem)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/30 font-bold"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>تنزيل</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {showPdfPreview && pdfPreviewUrl && (
+                    <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+                      {loadedPdfMime.startsWith('image/') ? (
+                        <img
+                          src={pdfPreviewUrl}
+                          alt={activeItem.attachmentName}
+                          className="max-h-[520px] mx-auto object-contain"
+                        />
+                      ) : (
+                        <iframe
+                          src={pdfPreviewUrl}
+                          title={activeItem.attachmentName}
+                          className="w-full h-[500px] bg-white"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Auto-fill from a registered Case (for Contracts & Petitions) */}
               {activeItem.category !== 'law_article' && cases.length > 0 && (
@@ -458,22 +643,6 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
                     ملاحظات وتنبيهات عملية:
                   </strong>
                   {activeItem.notes}
-                </div>
-              )}
-
-              {/* Optional PDF Attachment */}
-              {activeItem.attachmentName && activeItem.attachmentData && (
-                <div className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs">
-                  <div className="flex items-center gap-2 text-cyan-300 font-bold">
-                    <Paperclip className="w-4 h-4" />
-                    <span>مستند مرفق: {activeItem.attachmentName}</span>
-                  </div>
-                  <button
-                    onClick={() => handleDownloadAttachment(activeItem)}
-                    className="px-3 py-1 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/30 font-bold"
-                  >
-                    تنزيل المرفق
-                  </button>
                 </div>
               )}
 
@@ -523,7 +692,7 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
             </div>
           ) : (
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center text-slate-400 text-sm">
-              اختر مادة قانونية أو صيغة عقد أو صحيفة دعوى من القائمة لعرضها أو طباعتها.
+              اختر قانوناً أو صيغة عقد أو صحيفة دعوى من القائمة لعرضها أو معاينة ملف الـ PDF الخاص بها.
             </div>
           )}
 
@@ -532,7 +701,7 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (window.confirm('هل تريد استعادة النماذج والمواد الأساسية الافتراضية للمكتبة؟')) {
+                if (window.confirm('هل تريد استعادة القوانين والصيغ الافتراضية للمكتبة؟')) {
                   const reset = resetSampleLibraryItems();
                   onUpdateItems(reset);
                   setSelectedId(reset[0]?.id || '');
@@ -541,7 +710,7 @@ export const LegalLibraryView: React.FC<LegalLibraryViewProps> = ({
               className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 hover:text-amber-300"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>استعادة مواد وصيغ المكتبة الافتراضية</span>
+              <span>استعادة القوانين والصيغ الافتراضية</span>
             </button>
           </div>
         </div>
