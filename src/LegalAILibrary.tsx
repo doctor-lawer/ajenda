@@ -26,10 +26,10 @@ export default function LegalAILibrary({ onBack }: { onBack?: () => void }) {
   useEffect(() => { localStorage.setItem('ajenda_lib', JSON.stringify(items)); }, [items]);
 
   const askAI = async () => {
-    if (!key.trim()) { setShowKey(true); alert('أدخل مفتاح Gemini API أولاً'); return; }
+    if (!key.trim()) { setShowKey(true); return alert('أدخل مفتاح Gemini API أولاً'); }
     if (!prompt.trim()) return;
     setBusy(true); setReply('');
-    const sys: Record<string, string> = { contract: 'صغ عقداً قانونياً مصرياً محكماً:', pleading: 'صغ صحيفة دعوى أو مذكرة دفاع مصرية رصينة:', law_search: 'اذكر نصوص مواد القانون المصري ذات الصلة:', defenses: 'استخرج كافة الدفوع الشكلية والموضوعية وفق النقض المصري:' };
+    const sys: Record<string, string> = { contract: 'صغ عقداً قانونياً مصرياً محكماً:', pleading: 'صغ صحيفة دعوى أو مذكرة دفاع مصرية:', law_search: 'اذكر نصوص مواد القانون المصري ذات الصلة:', defenses: 'استخرج كافة الدفوع وفق النقض المصري:' };
     try {
       const host = ['generativelanguage', 'googleapis', 'com'].join('.');
       const r = await fetch('https://' + host + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(key.trim()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: sys[task] + '\n' + prompt }] }] }) });
@@ -52,38 +52,19 @@ export default function LegalAILibrary({ onBack }: { onBack?: () => void }) {
     <div dir="rtl" className="min-h-screen bg-slate-950 text-slate-100 p-4 font-sans">
       <div className="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-amber-500/30">
         <div><h1 className="text-lg font-bold text-amber-400">المساعد الذكي ومكتبة الصيغ والقوانين</h1><p className="text-xs text-slate-400">مكتب المستشار/ طلعت مرعي</p></div>
-        <div className="flex gap-2">
-          <button onClick={() => setShowKey(!showKey)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-amber-300 text-xs border border-amber-500/30">🔑 مفتاح AI</button>
-          {onBack && <button onClick={onBack} className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">العودة للأجندة ↩</button>}
-        </div>
+        <div className="flex gap-2"><button onClick={() => setShowKey(!showKey)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-amber-300 text-xs border border-amber-500/30">🔑 مفتاح AI</button>{onBack && <button onClick={onBack} className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">العودة ↩</button>}</div>
       </div>
-      {showKey && (
-        <div className="max-w-6xl mx-auto mt-3 p-3 rounded-xl bg-slate-900 border border-amber-500/40 flex gap-2">
-          <input type="password" value={key} onChange={e => setKey(e.target.value)} placeholder="AIzaSy..." className="flex-1 px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-left text-sm" />
-          <button onClick={() => { localStorage.setItem('ajenda_key', key.trim()); setShowKey(false); }} className="px-4 py-1.5 rounded bg-amber-500 text-slate-950 font-bold text-xs">حفظ</button>
-        </div>
-      )}
-      <div className="max-w-6xl mx-auto flex flex-wrap gap-2 my-3">
-        {([['ai', '🤖 المساعد الذكي'], ['laws', '⚖️ القوانين'], ['contracts', '📝 العقود'], ['pleadings', '🏛️ الصحف']] as const).map(([id, lbl]) => (
-          <button key={id} onClick={() => { setTab(id); setSel(null); setEdit(false); }} className={'px-3 py-2 rounded-xl font-bold text-xs ' + (tab === id ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800')}>{lbl}</button>
-        ))}
-      </div>
+      {showKey && <div className="max-w-6xl mx-auto mt-3 p-3 rounded-xl bg-slate-900 border border-amber-500/40 flex gap-2"><input type="password" value={key} onChange={e => setKey(e.target.value)} placeholder="AIzaSy..." className="flex-1 px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-left text-sm" /><button onClick={() => { localStorage.setItem('ajenda_key', key.trim()); setShowKey(false); }} className="px-4 py-1.5 rounded bg-amber-500 text-slate-950 font-bold text-xs">حفظ</button></div>}
+      <div className="max-w-6xl mx-auto flex flex-wrap gap-2 my-3">{([['ai', '🤖 المساعد الذكي'], ['laws', '⚖️ القوانين'], ['contracts', '📝 العقود'], ['pleadings', '🏛️ الصحف']] as const).map(([id, lbl]) => <button key={id} onClick={() => { setTab(id); setSel(null); setEdit(false); }} className={'px-3 py-2 rounded-xl font-bold text-xs ' + (tab === id ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800')}>{lbl}</button>)}</div>
       {tab === 'ai' ? (
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              {([['contract', 'صياغة عقد'], ['pleading', 'صياغة صحيفة'], ['law_search', 'مواد قانونية'], ['defenses', 'استخراج دفوع']] as const).map(([id, lbl]) => (
-                <button key={id} onClick={() => setTask(id)} className={'p-2 rounded-xl text-xs font-bold border ' + (task === id ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-950 border-slate-800 text-slate-400')}>{lbl}</button>
-              ))}
-            </div>
+            <div className="grid grid-cols-2 gap-2">{([['contract', 'صياغة عقد'], ['pleading', 'صياغة صحيفة'], ['law_search', 'مواد قانونية'], ['defenses', 'استخراج دفوع']] as const).map(([id, lbl]) => <button key={id} onClick={() => setTask(id)} className={'p-2 rounded-xl text-xs font-bold border ' + (task === id ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-950 border-slate-800 text-slate-400')}>{lbl}</button>)}</div>
             <textarea rows={6} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="اكتب تفاصيل الطلب أو الوقائع..." className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
             <button onClick={askAI} disabled={busy} className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">{busy ? 'جاري التنفيذ...' : '✨ تنفيذ بالذكاء الاصطناعي'}</button>
           </div>
           <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col">
-            <div className="flex justify-between mb-2">
-              <span className="text-sm font-bold text-amber-400">النتيجة:</span>
-              {reply && <div className="flex gap-2"><button onClick={() => navigator.clipboard.writeText(reply)} className="px-2.5 py-1 rounded bg-slate-800 text-xs">📋 نسخ</button><button onClick={() => { const cat = task === 'contract' ? 'contracts' : task === 'law_search' ? 'laws' : 'pleadings'; setItems([{ id: Date.now().toString(), category: cat, title: prompt.slice(0, 50) || 'صيغة AI', content: reply }, ...items]); alert('تم الحفظ!'); }} className="px-2.5 py-1 rounded bg-emerald-600 text-xs font-bold">💾 حفظ</button></div>}
-            </div>
+            <div className="flex justify-between mb-2"><span className="text-sm font-bold text-amber-400">النتيجة:</span>{reply && <div className="flex gap-2"><button onClick={() => navigator.clipboard.writeText(reply)} className="px-2.5 py-1 rounded bg-slate-800 text-xs">📋 نسخ</button><button onClick={() => { const cat = task === 'contract' ? 'contracts' : task === 'law_search' ? 'laws' : 'pleadings'; setItems([{ id: Date.now().toString(), category: cat, title: prompt.slice(0, 50) || 'صيغة AI', content: reply }, ...items]); alert('تم الحفظ!'); }} className="px-2.5 py-1 rounded bg-emerald-600 text-xs font-bold">💾 حفظ</button></div>}</div>
             <textarea readOnly value={reply} className="flex-1 min-h-[260px] w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-sm whitespace-pre-wrap" />
           </div>
         </div>
@@ -91,9 +72,8 @@ export default function LegalAILibrary({ onBack }: { onBack?: () => void }) {
         <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
             <div className="flex gap-2"><input value={q} onChange={e => setQ(e.target.value)} placeholder="بحث..." className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-sm" /><button onClick={() => { setSel(null); setTitle(''); setBody(''); setEdit(true); }} className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">+ إضافة</button></div>
-            <div className="space-y-2 max-h-[420px] overflow-y-auto">{list.map(i => (<div key={i.id} onClick={() => { setSel(i); setEdit(false); }} className={'p-3 rounded-xl cursor-pointer border ' + (sel?.id === i.id ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-950 border-slate-800')}><div className="font-bold text-sm text-amber-300">{i.title}</div></div>))}</div>
+            <div className="space-y-2 max-h-[420px] overflow-y-auto">{list.map(i => <div key={i.id} onClick={() => { setSel(i); setEdit(false); }} className={'p-3 rounded-xl cursor-pointer border ' + (sel?.id === i.id ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-950 border-slate-800')}><div className="font-bold text-sm text-amber-300">{i.title}</div></div>)}</div>
           </div>
           <div className="lg:col-span-2 bg-slate-900 p-4 rounded-2xl border border-slate-800">
-            {edit ? (
-              <div className="space-y-3"><input value={title} onChange={e => setTitle(e.target.value)} placeholder="العنوان..." className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" /><textarea rows={12} value={body} onChange={e => setBody(e.target.value)} placeholder="النص القانوني..." className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-sm" /><div className="flex gap-2"><button onClick={saveItem} className="px-4 py-2 rounded-xl bg-emerald-600 font-bold text-xs">حفظ</button><button onClick={() => setEdit(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-xs">إلغاء</button></div></div>
-            ) : sel ? (
+            {edit ? <div className="space-y-3"><input value={title} onChange={e => setTitle(e.target.value)} placeholder="العنوان..." className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" /><textarea rows={12} value={body} onChange={e => setBody(e.target.value)} placeholder="النص القانوني..." className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-sm" /><div className="flex gap-2"><button onClick={saveItem} className="px-4 py-2 rounded-xl bg-emerald-600 font-bold text-xs">حفظ</button><button onClick={() => setEdit(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-xs">إلغاء</button></div></div>
+            : sel ? <div className="space-y-3"><div className="flex justify-between pb-2 border-b border-slate-800"><h2 className="font-bold text-amber-400">{sel.title}</h2><div className="flex gap-2"><button onClick={() => navigator.clipboard.writeText(sel.content)} className="px-2.5 py-1 rounded bg-slate-800 text-xs">📋 نسخ</button><button onClick={() => { setTitle(sel.title); setBody(sel.content); setEdit(true); }} className="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 text-xs">✏️ تعديل</button><button onClick={() => { setItems(items.filter(x => x.id !== sel.id)); setSel(null); }} className="px-2.5 py-1 rounded bg-red-500/20 text-red-400 text-xs">🗑️ حذف</button></div></div><div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-sm leading-loose whitespace-pre-wrap min-h-[320px]">{sel.content}</div></div>
