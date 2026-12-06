@@ -1,13 +1,17 @@
 {
-  "name": "react-example",
+  "name": "ajenda-judicial-notebook",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "المفكرة القضائية للمحامي - تطبيق سطح المكتب والهاتف لإدارة القضايا والجلسات والأتعاب",
+  "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
-    "dev": "vite --port=3000 --host=0.0.0.0",
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
     "build": "vite build",
+    "build:native": "vite build --base=./",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist server.js release dist-apk",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

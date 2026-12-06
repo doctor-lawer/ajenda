@@ -9,7 +9,9 @@ import {
   RefreshCw,
   FileSpreadsheet,
   Smartphone,
-  QrCode
+  QrCode,
+  BookOpen,
+  Sparkles
 } from 'lucide-react';
 import { playJudicialChime, speakArabicAlert } from '../utils/audioAlerts';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -19,6 +21,8 @@ interface HeaderProps {
   onOpenAlerts: () => void;
   onOpenSync: () => void;
   onOpenMobileInstall?: () => void;
+  onOpenLibrary?: () => void;
+  onOpenAI?: () => void;
   unreadAlertsCount: number;
 }
 
@@ -27,6 +31,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAlerts,
   onOpenSync,
   onOpenMobileInstall,
+  onOpenLibrary,
+  onOpenAI,
   unreadAlertsCount,
 }) => {
   const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
@@ -104,15 +110,37 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Native PWA Install Button (when installable on device) */}
           <PWAInstallButton compact />
 
-          {/* Mobile App Install & QR Code Button */}
+          {onOpenLibrary && (
+            <button
+              onClick={onOpenLibrary}
+              title="المكتبة القانونية (مواد القوانين، صيغ العقود، صحف الدعاوى)"
+              className="hidden lg:flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 transition-all active:scale-95"
+            >
+              <BookOpen className="w-4 h-4 text-amber-400" />
+              <span className="font-bold">المكتبة</span>
+            </button>
+          )}
+
+          {onOpenAI && (
+            <button
+              onClick={onOpenAI}
+              title="المستشار القانوني بالذكاء الصناعي"
+              className="hidden lg:flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/40 text-purple-200 transition-all active:scale-95"
+            >
+              <Sparkles className="w-4 h-4 text-purple-300" />
+              <span className="font-bold">الذكاء AI</span>
+            </button>
+          )}
+
+          {/* Desktop EXE, Android APK & QR Code Button */}
           {onOpenMobileInstall && (
             <button
               onClick={onOpenMobileInstall}
-              title="استخراج APK أو مسح QR للموبايل"
+              title="بناء وتنزيل EXE لويندوز و APK للأندرويد ورمز QR"
               className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 transition-all active:scale-95"
             >
               <QrCode className="w-4 h-4 text-amber-400" />
-              <span className="hidden sm:inline font-bold">APK / الموبايل</span>
+              <span className="hidden sm:inline font-bold">EXE / APK</span>
             </button>
           )}
 

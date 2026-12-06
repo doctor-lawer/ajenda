@@ -266,7 +266,7 @@ export const CloudSyncView: React.FC<CloudSyncViewProps> = ({
                 onClick={onOpenMobileInstall}
                 className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition-colors"
               >
-                خطوات التثبيت واستخراج APK
+                تنزيل نسخة ويندوز EXE وأندرويد APK
               </button>
             )}
           </div>

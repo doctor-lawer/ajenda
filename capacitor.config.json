@@ -1,0 +1,11 @@
+{
+  "appId": "com.doctorlawer.ajenda",
+  "appName": "المفكرة القضائية",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

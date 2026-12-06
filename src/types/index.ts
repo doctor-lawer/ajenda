@@ -132,3 +132,40 @@ export interface CloudBackupInfo {
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
   lastSyncMessage?: string;
 }
+
+export type LegalLibraryCategory =
+  | 'law_article'
+  | 'contract_template'
+  | 'lawsuit_petition';
+
+export interface LegalLibraryItem {
+  id: string;
+  category: LegalLibraryCategory;
+  title: string;
+  codeOrDomain: string;
+  articleNumber?: string;
+  content: string;
+  notes?: string;
+  tags?: string[];
+  isFavorite?: boolean;
+  isCustom?: boolean;
+  attachmentName?: string;
+  attachmentData?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type LegalAIMode =
+  | 'ask'
+  | 'draft_petition'
+  | 'draft_contract'
+  | 'analyze_case'
+  | 'summarize_text';
+
+export interface AIChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+  mode: LegalAIMode;
+  timestamp: string;
+}
