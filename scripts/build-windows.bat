@@ -8,7 +8,7 @@ call npm install
 if errorlevel 1 goto :err
 call npm run build:native
 if errorlevel 1 goto :err
-call npm install --no-save electron@^35.0.0 electron-builder@^25.1.8
+call npm install --no-save electron@^35.0.0 electron-builder@^26.0.0
 if errorlevel 1 goto :err
 call npx electron-builder --win --config electron-builder.json --publish never
 if errorlevel 1 goto :err

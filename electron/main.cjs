@@ -11,7 +11,7 @@ function createWindow() {
     minWidth: 380,
     minHeight: 620,
     title: 'المفكرة القضائية للمحامي',
-    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
+    icon: path.join(__dirname, '..', 'public', 'pwa-512x512.png'),
     backgroundColor: '#020617',
     autoHideMenuBar: true,
     webPreferences: {

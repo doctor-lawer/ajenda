@@ -30,18 +30,7 @@ jobs:
         run: npm run build:native
 
       - name: Install Electron & Electron Builder
-        run: npm install --no-save --legacy-peer-deps electron@^35.0.0 electron-builder@^25.1.8
-
-      - name: Ensure Windows App Icon Exists
-        shell: pwsh
-        run: |
-          if (!(Test-Path "build/icon.ico")) {
-            New-Item -ItemType Directory -Force -Path "build" | Out-Null
-            Copy-Item "public/favicon.ico" "build/icon.ico"
-          }
-          if (!(Test-Path "build/icon.png")) {
-            Copy-Item "public/pwa-512x512.png" "build/icon.png"
-          }
+        run: npm install --no-save --legacy-peer-deps electron@^35.0.0 electron-builder@^26.0.0
 
       - name: Package Windows Setup & Portable EXE
         env:
