@@ -5,394 +5,142 @@ export interface LegalTemplate {
   category: 'laws' | 'contracts' | 'pleadings';
   title: string;
   content: string;
-  updatedAt: string;
 }
 
-const DEFAULT_TEMPLATES: LegalTemplate[] = [
-  {
-    id: 'law-1',
-    category: 'laws',
-    title: 'المادة 147 من القانون المدني المصري (العقد شريعة المتعاقدين)',
-    content:
-      '1- العقد شريعة المتعاقدين، فلا يجوز نقضه ولا تعديله إلا باتفاق الطرفين، أو للأسباب التي يقررها القانون.\n2- ومع ذلك إذا طرأت حوادث استثنائية عامة لم يكن في الوسع توقعها وترتب على حدوثها أن تنفيذ الالتزام التعاقدي، وإن لم يصبح مستحيلاً، صار مرهقاً للمدين بحيث يهدده بخسارة فادحة، جاز للقاضي تبعاً للظروف وبعد الموازنة بين مصلحة الطرفين أن يرد الالتزام المرهق إلى الحد المعقول. ويقع باطلاً كل اتفاق على خلاف ذلك.',
-    updatedAt: '2026-01-01',
-  },
-  {
-    id: 'contract-1',
-    category: 'contracts',
-    title: 'نموذج عقد بيع ابتدائي (عقار / شقة سكنية)',
-    content:
-      'عقد بيع ابتدائي\nإنه في يوم ........ الموافق .... / .... / 2026م، تحرر هذا العقد بين كل من:\nأولاً: السيد/ ........................ المقيم في ........................ (طرف أول - بائع)\nثانياً: السيد/ ........................ المقيم في ........................ (طرف ثانٍ - مشترٍ)\n\nتمهيد:\nيمتلك الطرف الأول ما هو الشقة رقم (..) بالدور (..) بالعقار الكائن في ........................، وقد رغب في بيعها للطرف الثاني القابل لذلك وفقاً للبنود الآتية:\nالبند الأول: يعتبر التمهيد السابق جزءاً لا يتجزأ من هذا العقد.\nالبند الثاني: باع وأسقط وتنازل الطرف الأول بكافة الضمانات الفعلية والقانونية إلى الطرف الثاني القابل لذلك ما هو ........................\nالبند الثالث (الثمن): تم هذا البيع نظير ثمن إجمالي وقدره ............ جنيهاً مصرياً دُفع منه مبلغ ............ بمجلس العقد، والباقي يُسدد على النحو التالي: ........................\nالبند الرابع (الملكية والتسليم): يقر الطرف الأول بخلو العين المبيعة من كافة الحقوق العينية الأصلية والتبعية، ويلتزم بتسليمها فور التوقيع.\n\nالطرف الأول (البائع)                        الطرف الثاني (المشتري)',
-    updatedAt: '2026-01-01',
-  },
-  {
-    id: 'pleading-1',
-    category: 'pleadings',
-    title: 'نموذج صحيفة دعوى صحة ونفاذ عقد بيع',
-    content:
-      'إنه في يوم ........ الموافق .... / .... / 2026م\nبناءً على طلب السيد/ ........................ المقيم في ........................ وموطنه المختار مكتب الأستاذ/ طلعت مرعي المحامي.\nأنا ............ محضر محكمة ............ الجزئية قد انتقلت وأعلنت:\nالسيد/ ........................ المقيم في ........................ مخاطباً مع/ ............\n\nالموضوع:\nبموجب عقد بيع ابتدائي مؤرخ ..../..../2026 باع المعلن إليه للطالب ما هو ........................ نظير ثمن إجمالي قدره ............ جنيه مدفوع بالكامل. وحيث تقاعس المعلن إليه عن الحضور أمام الشهر العقاري للتوقيع على العقد النهائي رغم إنذاره، مما اضطر الطالب لإقامة هذه الدعوى.\n\nبناءً عليه:\nأنا المحضر سالف الذكر قد انتقلت وأعلنت المعلن إليه بصورة من هذه الصحيفة وكلفته بالحضور أمام محكمة ............ الكائن مقرها ............ بجلستها المنعقدة علناً يوم ........ الموافق ..../..../2026 من الساعة الثامنة صباحاً وما بعدها ليسمع الحكم بصحة ونفاذ عقد البيع المؤرخ ..../..../2026 والمتضمن بيع ........................ مع إلزامه بالمصاريف ومقابل أتعاب المحاماة.\n\nولأجل العلم،،،',
-    updatedAt: '2026-01-01',
-  },
+const INIT: LegalTemplate[] = [
+  { id: '1', category: 'laws', title: 'المادة 147 مدني مصري', content: 'العقد شريعة المتعاقدين، فلا يجوز نقضه ولا تعديله إلا باتفاق الطرفين، أو للأسباب التي يقررها القانون.' },
+  { id: '2', category: 'contracts', title: 'عقد بيع ابتدائي', content: 'إنه في يوم ..../..../2026 تحرر هذا العقد بين:\nأولاً: السيد/ ............ (بائع)\nثانياً: السيد/ ............ (مشترٍ)\nالبند الأول: باع الطرف الأول للطرف الثاني ما هو ............ نظير ثمن قدره ........ جنيه.' },
+  { id: '3', category: 'pleadings', title: 'صحيفة دعوى صحة ونفاذ', content: 'إنه في يوم ..../..../2026 بناءً على طلب السيد/ ............ وموطنه المختار مكتب المستشار/ طلعت مرعي.\nأنا .... محضر محكمة .... أعلنت السيد/ ............ ليسمع الحكم بصحة ونفاذ عقد البيع المؤرخ ..../..../2026.' }
 ];
 
 export default function LegalAILibrary({ onBack }: { onBack?: () => void }) {
-  const [activeTab, setActiveTab] = useState<'ai' | 'laws' | 'contracts' | 'pleadings'>('ai');
-  const [templates, setTemplates] = useState<LegalTemplate[]>(() => {
-    const saved = localStorage.getItem('ajenda_legal_library_v1');
-    return saved ? JSON.parse(saved) : DEFAULT_TEMPLATES;
-  });
+  const [tab, setTab] = useState<'ai' | 'laws' | 'contracts' | 'pleadings'>('ai');
+  const [items, setItems] = useState<LegalTemplate[]>(() => JSON.parse(localStorage.getItem('ajenda_lib') || 'null') || INIT);
+  const [key, setKey] = useState(() => localStorage.getItem('ajenda_key') || '');
+  const [showKey, setShowKey] = useState(!localStorage.getItem('ajenda_key'));
+  const [task, setTask] = useState<'contract' | 'pleading' | 'law_search' | 'defenses'>('contract');
+  const [prompt, setPrompt] = useState('');
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState<LegalTemplate | null>(null);
+  const [edit, setEdit] = useState(false);
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
 
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('ajenda_gemini_key') || '');
-  const [showKeyInput, setShowKeyInput] = useState(!localStorage.getItem('ajenda_gemini_key'));
-  const [aiTask, setAiTask] = useState<'contract' | 'pleading' | 'law_search' | 'defenses'>('contract');
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [aiResponse, setAiResponse] = useState('');
-  const [loading, setLoading] = useState(false);
+  useEffect(() => localStorage.setItem('ajenda_lib', JSON.stringify(items)), [items]);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedItem, setSelectedItem] = useState<LegalTemplate | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editTitle, setEditTitle] = useState('');
-  const [editContent, setEditContent] = useState('');
-  const [editCategory, setEditCategory] = useState<'laws' | 'contracts' | 'pleadings'>('contracts');
-
-  useEffect(() => {
-    localStorage.setItem('ajenda_legal_library_v1', JSON.stringify(templates));
-  }, [templates]);
-
-  const saveApiKey = (key: string) => {
-    setApiKey(key);
-    localStorage.setItem('ajenda_gemini_key', key.trim());
-    setShowKeyInput(false);
-  };
-
-  const handleAskAI = async () => {
-    if (!apiKey.trim()) {
-      setShowKeyInput(true);
-      alert('يرجى إدخال مفتاح Google Gemini API أولاً لتشغيل المساعد القانوني.');
-      return;
-    }
-    if (!aiPrompt.trim()) return;
-
-    setLoading(true);
-    setAiResponse('');
-
-    const systemPrompts: Record<typeof aiTask, string> = {
-      contract:
-        'أنت مستشار قانوني مصري خبير في صياغة العقود. قم بصياغة عقد قانوني متكامل ومحكم البنود وفق القانون المدني والتجاري المصري بناءً على البيانات التالية، مع ترك فراغات واضحة للبيانات الناقصة:',
-      pleading:
-        'أنت محامٍ بالنقض ومستشار قانوني مصري. قم بصياغة صحيفة دعوى أو مذكرة دفاع قانونية رصينة ومستوفاة للأسانيد القانونية وفق قانون المرافعات والقوانين المصرية بناءً على الوقائع التالية:',
-      law_search:
-        'أنت موسوعة قانونية مصرية. اذكر نصوص مواد القانون المصري ذات الصلة بالاستفسار التالي بدقة، مع بيان رقم المادة واسم القانون وشرح موجز لتطبيقها العملي:',
-      defenses:
-        'أنت مستشار قانوني مصري خبير. حلل الوقائع التالية واستخرج كافة الدفوع الشكلية والموضوعية والثغرات القانونية لصالح الموكل وفق أحكام محكمة النقض المصرية:',
+  const askAI = async () => {
+    if (!key.trim()) { setShowKey(true); return alert('أدخل مفتاح Gemini API أولاً'); }
+    if (!prompt.trim()) return;
+    setBusy(true); setReply('');
+    const sys: Record<string, string> = {
+      contract: 'أنت مستشار قانوني مصري. صغ عقداً قانونياً محكماً وفق القانون المصري:',
+      pleading: 'أنت محامٍ بالنقض مصري. صغ صحيفة دعوى أو مذكرة دفاع رصينة:',
+      law_search: 'اذكر نصوص مواد القانون المصري ذات الصلة مع رقم المادة واسم القانون:',
+      defenses: 'استخرج كافة الدفوع الشكلية والموضوعية لصالح الموكل وفق أحكام النقض المصرية:'
     };
-
     try {
-      const endpoint =
-        'https://googleapis.com' +
-        encodeURIComponent(apiKey.trim());
-
-      const response = await fetch(endpoint, {
+      const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+      const r = await fetch(`https://${host}/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key.trim())}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `${systemPrompts[aiTask]}\n\nالطلب:\n${aiPrompt}` }] }],
-        }),
+        body: JSON.stringify({ contents: [{ parts: [{ text: `${sys[task]}\n${prompt}` }] }] })
       });
-
-      const data = await response.json();
-      if (data.error) {
-        setAiResponse(`خطأ من الخادم: ${data.error.message}`);
-      } else {
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'لم يتم استلام رد.';
-        setAiResponse(text);
-      }
-    } catch (err: any) {
-      setAiResponse(`تعذر الاتصال بالذكاء الاصطناعي. تأكد من اتصالك بالإنترنت.\nالتفاصيل: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
+      const d = await r.json();
+      setReply(d.error ? `خطأ: ${d.error.message}` : (d.candidates?.[0]?.content?.parts?.[0]?.text || 'لا يوجد رد'));
+    } catch (e: any) { setReply(`خطأ اتصال: ${e.message}`); }
+    setBusy(false);
   };
 
-  const saveAIResultToLibrary = () => {
-    if (!aiResponse) return;
-    const targetCat = aiTask === 'contract' ? 'contracts' : aiTask === 'law_search' ? 'laws' : 'pleadings';
-    const newItem: LegalTemplate = {
-      id: Date.now().toString(),
-      category: targetCat,
-      title: aiPrompt.slice(0, 60) + (aiPrompt.length > 60 ? '...' : ''),
-      content: aiResponse,
-      updatedAt: new Date().toISOString().split('T')[0],
-    };
-    setTemplates([newItem, ...templates]);
-    alert('تم حفظ الصيغة في المكتبة بنجاح!');
-  };
-
-  const handleSaveTemplate = () => {
-    if (!editTitle.trim() || !editContent.trim()) return;
-    if (selectedItem) {
-      setTemplates(
-        templates.map((t) =>
-          t.id === selectedItem.id
-            ? {
-                ...t,
-                title: editTitle,
-                content: editContent,
-                category: editCategory,
-                updatedAt: new Date().toISOString().split('T')[0],
-              }
-            : t
-        )
-      );
-      setSelectedItem({ ...selectedItem, title: editTitle, content: editContent, category: editCategory });
+  const saveItem = () => {
+    if (!title.trim() || !body.trim()) return;
+    if (sel) {
+      const up = { ...sel, title, content: body };
+      setItems(items.map(i => i.id === sel.id ? up : i)); setSel(up);
     } else {
-      const created: LegalTemplate = {
-        id: Date.now().toString(),
-        category: editCategory,
-        title: editTitle,
-        content: editContent,
-        updatedAt: new Date().toISOString().split('T')[0],
-      };
-      setTemplates([created, ...templates]);
-      setSelectedItem(created);
+      const nw: LegalTemplate = { id: Date.now().toString(), category: tab as any, title, content: body };
+      setItems([nw, ...items]); setSel(nw);
     }
-    setIsEditing(false);
+    setEdit(false);
   };
 
-  const handleDeleteTemplate = (id: string) => {
-    if (confirm('هل أنت متأكد من حذف هذا البند من المكتبة؟')) {
-      setTemplates(templates.filter((t) => t.id !== id));
-      if (selectedItem?.id === id) setSelectedItem(null);
-    }
-  };
-
-  const filteredItems = templates.filter(
-    (t) => t.category === activeTab && (t.title.includes(searchQuery) || t.content.includes(searchQuery))
-  );
+  const list = items.filter(i => i.category === tab && (i.title.includes(q) || i.content.includes(q)));
 
   return (
     <div dir="rtl" className="min-h-screen bg-slate-950 text-slate-100 p-4 font-sans">
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-500/30">
+      <div className="max-w-6xl mx-auto flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-amber-500/30">
         <div>
-          <h1 className="text-xl font-bold text-amber-400">المساعد الذكي ومكتبة الصيغ والقوانين</h1>
-          <p className="text-xs text-slate-400">مكتب المستشار/ طلعت مرعي • حفظ محلي وصياغة بالذكاء الاصطناعي</p>
+          <h1 className="text-lg font-bold text-amber-400">المساعد الذكي ومكتبة الصيغ والقوانين</h1>
+          <p className="text-xs text-slate-400">مكتب المستشار/ طلعت مرعي</p>
         </div>
         <div className="flex gap-2">
-          <button
-            onClick={() => setShowKeyInput(!showKeyInput)}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-sm border border-amber-500/30"
-          >
-            🔑 مفتاح الذكاء الاصطناعي
-          </button>
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm"
-            >
-              العودة للأجندة ↩
-            </button>
-          )}
+          <button onClick={() => setShowKey(!showKey)} className="px-3 py-1.5 rounded-lg bg-slate-800 text-amber-300 text-xs border border-amber-500/30">🔑 مفتاح AI</button>
+          {onBack && <button onClick={onBack} className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">العودة للأجندة ↩</button>}
         </div>
       </div>
 
-      {showKeyInput && (
-        <div className="max-w-6xl mx-auto mt-4 p-4 rounded-xl bg-slate-900 border border-amber-500/40">
-          <p className="text-sm text-amber-300 mb-2 font-semibold">
-            أدخل مفتاح Google Gemini API (مجاني من Google AI Studio):
-          </p>
-          <input
-type="password"
-value={apiKey}
-onChange={(e) => setApiKey(e.target.value)}
-placeholder="AIzaSy..."
-className="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-left text-sm"
-/>
-<button
-onClick={() => saveApiKey(apiKey)}
-className="px-4 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold text-sm"
->
-حفظ المفتاح
+      {showKey && (
+        <div className="max-w-6xl mx-auto mt-3 p-3 rounded-xl bg-slate-900 border border-amber-500/40 flex gap-2">
+          <input type="password" value={key} onChange={e => setKey(e.target.value)} placeholder="AIzaSy..." className="flex-1 px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-left text-sm" />
+          <button onClick={() => { localStorage.setItem('ajenda_key', key.trim()); setShowKey(false); }} className="px-4 py-1.5 rounded bg-amber-500 text-slate-950 font-bold text-xs">حفظ</button>
+        </div>
+      )}
 
+      <div className="max-w-6xl mx-auto flex flex-wrap gap-2 my-3">
+        {[['ai', '🤖 المساعد الذكي'], ['laws', '⚖️ القوانين'], ['contracts', '📝 العقود'], ['pleadings', '🏛️ الصحف']].map(([id, lbl]) => (
+          <button key={id} onClick={() => { setTab(id as any); setSel(null); setEdit(false); }} className={`px-3 py-2 rounded-xl font-bold text-xs ${tab === id ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>{lbl}</button>
+        ))}
+      </div>
 
-
-)}
-{[
-{ id: 'ai', label: '🤖 المساعد القانوني الذكي' },
-{ id: 'laws', label: '⚖️ أكواد ومواد القوانين' },
-{ id: 'contracts', label: '📝 نماذج العقود' },
-{ id: 'pleadings', label: '🏛️ نماذج الصحف والمذكرات' },
-].map((tab) => (
-<button
-key={tab.id}
-onClick={() => {
-setActiveTab(tab.id as any);
-setSelectedItem(null);
-setIsEditing(false);
-}}
-className={px-4 py-2 rounded-xl font-bold text-sm transition ${ activeTab === tab.id ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800' }}
->
-{tab.label}
-
-))}
-{activeTab === 'ai' && (
-
-اختر نوع المهمة القانونية:
-{[
-{ id: 'contract', label: 'صياغة عقد جديد' },
-{ id: 'pleading', label: 'صياغة صحيفة دعوى / مذكرة' },
-{ id: 'law_search', label: 'استخراج نصوص ومواد قانونية' },
-{ id: 'defenses', label: 'تحليل وقائع واستخراج دفوع' },
-].map((t) => (
-<button
-key={t.id}
-onClick={() => setAiTask(t.id as any)}
-className={p-2.5 rounded-xl text-xs font-bold border text-center ${ aiTask === t.id ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-950 border-slate-800 text-slate-400' }}
->
-{t.label}
-
-))}
-اكتب تفاصيل الطلب أو الوقائع:
-<textarea
-rows={7}
-value={aiPrompt}
-onChange={(e) => setAiPrompt(e.target.value)}
-placeholder="مثال: صياغة عقد إيجار محدد المدة لمدة 3 سنوات لشقة سكنية بالقاهرة بقيمة إيجارية 5000 جنيه وشرط جزائي..."
-className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-sm focus:border-amber-400 outline-none"
-/>
-{loading ? 'جاري الصياغة والبحث القانوني...' : '✨ تنفيذ بالذكاء الاصطناعي'}
-
-النتيجة القانونية:
-{aiResponse && (
-
-<button
-onClick={() => navigator.clipboard.writeText(aiResponse)}
-className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200"
->
-📋 نسخ
-
-
-💾 حفظ في المكتبة
-
-
-)}
-
-
-
-
-)}
-{activeTab !== 'ai' && (
-
-
-
-<input
-type="text"
-value={searchQuery}
-onChange={(e) => setSearchQuery(e.target.value)}
-placeholder="بحث في العنوان أو النص..."
-className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
-/>
-<button
-onClick={() => {
-setSelectedItem(null);
-setEditTitle('');
-setEditContent('');
-setEditCategory(activeTab);
-setIsEditing(true);
-}}
-className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm"
->
-+ إضافة
-
-{filteredItems.map((item) => (
-<div
-key={item.id}
-onClick={() => {
-setSelectedItem(item);
-setIsEditing(false);
-}}
-className={p-3 rounded-xl cursor-pointer border transition ${ selectedItem?.id === item.id ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-950 border-slate-800 hover:border-slate-700' }}
->
-{item.title}
-تحديث: {item.updatedAt}
-
-))}
-{filteredItems.length === 0 && (
-لا توجد عناصر مطابقة. اضغط «+ إضافة» لإنشاء صيغة جديدة.
-)}
-
-{isEditing ? (
-
-
-{selectedItem ? 'تعديل الصيغة' : 'إضافة صيغة / مادة قانونية جديدة'}
-
-<input
-type="text"
-value={editTitle}
-onChange={(e) => setEditTitle(e.target.value)}
-placeholder="عنوان المادة القانونية أو النموذج..."
-className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm"
-/>
-<textarea
-rows={14}
-value={editContent}
-onChange={(e) => setEditContent(e.target.value)}
-placeholder="اكتب أو الصق النص القانوني كاملاً هنا..."
-className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-sm leading-relaxed"
-/>
-
-
-حفظ
-
-<button
-onClick={() => setIsEditing(false)}
-className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm"
->
-إلغاء
-
-
-
-) : selectedItem ? (
-
-
-{selectedItem.title}
-
-<button
-onClick={() => navigator.clipboard.writeText(selectedItem.content)}
-className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs"
->
-📋 نسخ النص
-
-<button
-onClick={() => {
-setEditTitle(selectedItem.title);
-setEditContent(selectedItem.content);
-setEditCategory(selectedItem.category);
-setIsEditing(true);
-}}
-className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 text-xs"
->
-✏️ تعديل
-
-<button
-onClick={() => handleDeleteTemplate(selectedItem.id)}
-className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 text-xs"
->
-🗑️ حذف
-
-
-
-
-{selectedItem.content}
-
-
-) : (
-
-اختر مادة قانونية أو نموذج عقد أو صحيفة من القائمة الجانبية لعرضها، أو أضف نموذجاً جديداً.
-
-)}
-
-
-)}
-
-);
+      {tab === 'ai' ? (
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              {[['contract', 'صياغة عقد'], ['pleading', 'صياغة صحيفة'], ['law_search', 'مواد قانونية'], ['defenses', 'استخراج دفوع']].map(([id, lbl]) => (
+                <button key={id} onClick={() => setTask(id as any)} className={`p-2 rounded-xl text-xs font-bold border ${task === id ? 'bg-amber-500/20 border-amber-400 text-amber-300' : 'bg-slate-950 border-slate-800 text-slate-400'}`}>{lbl}</button>
+              ))}
+            </div>
+            <textarea rows={6} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="اكتب تفاصيل الطلب أو الوقائع..." className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            <button onClick={askAI} disabled={busy} className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">{busy ? 'جاري التنفيذ...' : '✨ تنفيذ بالذكاء الاصطناعي'}</button>
+          </div>
+          <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-col">
+            <div className="flex justify-between mb-2">
+              <span className="text-sm font-bold text-amber-400">النتيجة:</span>
+              {reply && <div className="flex gap-2">
+                <button onClick={() => navigator.clipboard.writeText(reply)} className="px-2.5 py-1 rounded bg-slate-800 text-xs">📋 نسخ</button>
+                <button onClick={() => { const cat = task === 'contract' ? 'contracts' : task === 'law_search' ? 'laws' : 'pleadings'; setItems([{ id: Date.now().toString(), category: cat, title: prompt.slice(0, 50), content: reply }, ...items]); alert('تم الحفظ!'); }} className="px-2.5 py-1 rounded bg-emerald-600 text-xs font-bold">💾 حفظ</button>
+              </div>}
+            </div>
+            <textarea readOnly value={reply} className="flex-1 min-h-[260px] w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-sm whitespace-pre-wrap" />
+          </div>
+        </div>
+      ) : (
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
+            <div className="flex gap-2">
+              <input value={q} onChange={e => setQ(e.target.value)} placeholder="بحث..." className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+              <button onClick={() => { setSel(null); setTitle(''); setBody(''); setEdit(true); }} className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">+ إضافة</button>
+            </div>
+            <div className="space-y-2 max-h-[420px] overflow-y-auto">
+              {list.map(i => (
+                <div key={i.id} onClick={() => { setSel(i); setEdit(false); }} className={`p-3 rounded-xl cursor-pointer border ${sel?.id === i.id ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-950 border-slate-800'}`}>
+                  <div className="font-bold text-sm text-amber-300">{i.title}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="lg:col-span-2 bg-slate-900 p-4 rounded-2xl border border-slate-800">
+            {edit ? (
+              <div className="space-y-3">
+                <input value={title} onChange={e => setTitle(e.target.value)} placeholder="العنوان..." className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+                <textarea rows={12} value={body} onChange={e => setBody(e.target.value)} placeholder="النص القانوني..." className="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+                <div className="flex gap-2">
+                  <button onClick={saveItem} className="px-4 py-2 rounded-xl bg-emerald-600 font-bold text-xs">حفظ</button>
+                  <button onClick={() => setEdit(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-xs">إلغاء</button>
+                </div>
+              </div>
+            ) : sel ? (
+              <div className="space-y-3">
+                <div className="flex justify-between pb-2 border-b border-slate-800">
+                  <h2 className="font-bold text-amber-400">{sel.title}</h2>
