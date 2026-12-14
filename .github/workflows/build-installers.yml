@@ -1,42 +1,3 @@
-name: Build Windows EXE & Android APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build-android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - uses: actions/setup-java@v4
-        with: { distribution: 'temurin', java-version: '21' }
-      - name: Generate Judicial Logo
-        run: |
-          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
-          pip install pillow
-          python3 -c "from PIL import Image,ImageDraw,ImageFont;img=Image.new('RGBA',(1024,1024),'#0f172a');d=ImageDraw.Draw(img);d.rounded_rectangle([40,40,984,984],radius=180,outline='#f59e0b',width=22);d.rectangle([496,190,528,600],fill='#f59e0b');d.rounded_rectangle([360,590,664,625],radius=15,fill='#fde68a');d.rounded_rectangle([240,250,784,278],radius=14,fill='#f59e0b');d.polygon([(270,278),(190,460),(350,460)],outline='#fbbf24',width=10);d.arc([190,435,350,495],0,180,fill='#f59e0b',width=16);d.polygon([(754,278),(674,460),(834,460)],outline='#fbbf24',width=10);d.arc([674,435,834,495],0,180,fill='#f59e0b',width=16);font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',76);d.text((512,775),'أجندة المستشار/ طلعت',fill='#fde68a',font=font,anchor='mm',direction='rtl',language='ar');img.save('logo.png')"
-      - name: Build Android APK
-        run: |
-          npm install --legacy-peer-deps
-          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
-          npm install -D @capacitor/assets --legacy-peer-deps
-          npm run build -- --base=./
-          echo '{"appId":"com.doctorlawer.ajenda","appName":"أجندة المستشار/ طلعت","webDir":"dist"}' > capacitor.config.json
-          npx cap add android
-          mkdir -p assets && cp logo.png assets/logo.png
-          npx capacitor-assets generate --android --iconBackgroundColor '#0f172a' --splashBackgroundColor '#0f172a'
-          npx cap sync android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "أجندة-المستشار-طلعت.apk"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: أجندة-المستشار-طلعت-Android
-          path: android/أجندة-المستشار-طلعت.apk
-
   build-windows:
     runs-on: windows-latest
     steps:
@@ -44,9 +5,35 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: Generate Judicial Logo
+        shell: pwsh
         run: |
-          pip install pillow
-          python -c "from PIL import Image,ImageDraw,ImageFont;img=Image.new('RGBA',(1024,1024),'#0f172a');d=ImageDraw.Draw(img);d.rounded_rectangle([40,40,984,984],radius=180,outline='#f59e0b',width=22);d.rectangle([496,190,528,600],fill='#f59e0b');d.rounded_rectangle([360,590,664,625],radius=15,fill='#fde68a');d.rounded_rectangle([240,250,784,278],radius=14,fill='#f59e0b');d.polygon([(270,278),(190,460),(350,460)],outline='#fbbf24',width=10);d.arc([190,435,350,495],0,180,fill='#f59e0b',width=16);d.polygon([(754,278),(674,460),(834,460)],outline='#fbbf24',width=10);d.arc([674,435,834,495],0,180,fill='#f59e0b',width=16);font=ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf',80);d.text((512,775),'أجندة المستشار/ طلعت',fill='#fde68a',font=font,anchor='mm',direction='rtl',language='ar');img.save('logo.png')"
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap(1024, 1024)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+          $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+          $g.Clear([System.Drawing.ColorTranslator]::FromHtml("#0f172a"))
+          $goldBrush = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml("#f59e0b"))
+          $lightGold = New-Object System.Drawing.SolidBrush([System.Drawing.ColorTranslator]::FromHtml("#fde68a"))
+          $penBorder = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml("#f59e0b"), 22)
+          $g.DrawRectangle($penBorder, 30, 30, 964, 964)
+          $g.FillRectangle($goldBrush, 496, 180, 32, 410)
+          $g.FillRectangle($lightGold, 360, 580, 304, 34)
+          $g.FillRectangle($goldBrush, 240, 240, 544, 26)
+          $penScale = New-Object System.Drawing.Pen([System.Drawing.ColorTranslator]::FromHtml("#fbbf24"), 10)
+          $g.DrawLine($penScale, 270, 266, 195, 445)
+          $g.DrawLine($penScale, 270, 266, 345, 445)
+          $g.FillPie($goldBrush, 190, 415, 160, 80, 0, 180)
+          $g.DrawLine($penScale, 754, 266, 679, 445)
+          $g.DrawLine($penScale, 754, 266, 829, 445)
+          $g.FillPie($goldBrush, 674, 415, 160, 80, 0, 180)
+          $font = New-Object System.Drawing.Font("Tahoma", 62, [System.Drawing.FontStyle]::Bold)
+          $sf = New-Object System.Drawing.StringFormat
+          $sf.Alignment = [System.Drawing.StringAlignment]::Center
+          $sf.FormatFlags = [System.Drawing.StringFormatFlags]::DirectionRightToLeft
+          $g.DrawString("أجندة المستشار/ طلعت", $font, $lightGold, 512, 725, $sf)
+          $bmp.Save("logo.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
       - name: Build Windows EXE
         run: |
           npm install --legacy-peer-deps
