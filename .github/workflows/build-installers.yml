@@ -2,157 +2,65 @@ name: Build Windows EXE & Android APK
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [ main ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build-windows:
-    name: Build Windows (.exe)
-    runs-on: windows-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install Dependencies
-        run: npm install --legacy-peer-deps
-
-      - name: Build Native Web Bundle
-        run: npm run build:native
-
-      - name: Install Electron & Electron Builder
-        run: npm install --no-save --legacy-peer-deps electron@^35.0.0 electron-builder@^26.0.0
-
-      - name: Package Windows Setup & Portable EXE
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --win --config electron-builder.json --publish never
-
-      - name: Upload Windows EXE Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-installers
-          path: |
-            release/Ajenda-Windows-Setup.exe
-            release/Ajenda-Windows-Portable.exe
-
   build-android:
-    name: Build Android (.apk)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Setup Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - name: Accept Android SDK Licenses
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/setup-java@v4
+        with: { distribution: 'temurin', java-version: '21' }
+      - name: Generate Judicial Logo
         run: |
-          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
-          for sm in "$SDK_DIR"/cmdline-tools/*/bin/sdkmanager; do
-            if [ -x "$sm" ]; then
-              yes | "$sm" --licenses >/dev/null 2>&1 || true
-            fi
-          done
-
-      - name: Install Dependencies
-        run: npm install --legacy-peer-deps
-
-      - name: Build Native Web Bundle
-        run: npm run build:native
-
-      - name: Install Capacitor Android
-        run: npm install --no-save --legacy-peer-deps @capacitor/core@^7.0.0 @capacitor/cli@^7.0.0 @capacitor/android@^7.0.0
-
-      - name: Initialize & Sync Capacitor Android
-        run: |
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
-          npx cap sync android
-
-      - name: Apply App Icons to Android Resources
-        run: |
-          ICON_SRC="build/icon.png"
-          if [ ! -f "$ICON_SRC" ]; then
-            ICON_SRC="public/pwa-512x512.png"
-          fi
-          if command -v convert >/dev/null 2>&1 && [ -f "$ICON_SRC" ]; then
-            for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
-              density="${pair%%:*}"
-              size="${pair##*:}"
-              dir="android/app/src/main/res/mipmap-${density}"
-              if [ -d "$dir" ]; then
-                convert "$ICON_SRC" -resize "${size}x${size}" "${dir}/ic_launcher.png"
-                convert "$ICON_SRC" -resize "${size}x${size}" "${dir}/ic_launcher_round.png"
-                convert "$ICON_SRC" -resize "${size}x${size}" "${dir}/ic_launcher_foreground.png"
-              fi
-            done
-          fi
-
+          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+          pip install pillow
+          python3 -c "from PIL import Image,ImageDraw,ImageFont;img=Image.new('RGBA',(1024,1024),'#0f172a');d=ImageDraw.Draw(img);d.rounded_rectangle([40,40,984,984],radius=180,outline='#f59e0b',width=22);d.rectangle([496,190,528,600],fill='#f59e0b');d.rounded_rectangle([360,590,664,625],radius=15,fill='#fde68a');d.rounded_rectangle([240,250,784,278],radius=14,fill='#f59e0b');d.polygon([(270,278),(190,460),(350,460)],outline='#fbbf24',width=10);d.arc([190,435,350,495],0,180,fill='#f59e0b',width=16);d.polygon([(754,278),(674,460),(834,460)],outline='#fbbf24',width=10);d.arc([674,435,834,495],0,180,fill='#f59e0b',width=16);font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',76);d.text((512,775),'أجندة المستشار/ طلعت',fill='#fde68a',font=font,anchor='mm',direction='rtl',language='ar');img.save('logo.png')"
       - name: Build Android APK
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          cd ..
-          mkdir -p dist-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/Ajenda-Android.apk
-
-      - name: Upload Android APK Artifact
-        uses: actions/upload-artifact@v4
+          npm install --legacy-peer-deps
+          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
+          npm install -D @capacitor/assets --legacy-peer-deps
+          npm run build -- --base=./
+          echo '{"appId":"com.doctorlawer.ajenda","appName":"أجندة المستشار/ طلعت","webDir":"dist"}' > capacitor.config.json
+          npx cap add android
+          mkdir -p assets && cp logo.png assets/logo.png
+          npx capacitor-assets generate --android --iconBackgroundColor '#0f172a' --splashBackgroundColor '#0f172a'
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "أجندة-المستشار-طلعت.apk"
+      - uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: dist-apk/Ajenda-Android.apk
+          name: أجندة-المستشار-طلعت-Android
+          path: android/أجندة-المستشار-طلعت.apk
 
-  publish-release:
-    name: Publish GitHub Release (EXE & APK)
-    needs: [build-windows, build-android]
-    runs-on: ubuntu-latest
+  build-windows:
+    runs-on: windows-latest
     steps:
-      - name: Download Windows Installers
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Generate Judicial Logo
+        run: |
+          pip install pillow
+          python -c "from PIL import Image,ImageDraw,ImageFont;img=Image.new('RGBA',(1024,1024),'#0f172a');d=ImageDraw.Draw(img);d.rounded_rectangle([40,40,984,984],radius=180,outline='#f59e0b',width=22);d.rectangle([496,190,528,600],fill='#f59e0b');d.rounded_rectangle([360,590,664,625],radius=15,fill='#fde68a');d.rounded_rectangle([240,250,784,278],radius=14,fill='#f59e0b');d.polygon([(270,278),(190,460),(350,460)],outline='#fbbf24',width=10);d.arc([190,435,350,495],0,180,fill='#f59e0b',width=16);d.polygon([(754,278),(674,460),(834,460)],outline='#fbbf24',width=10);d.arc([674,435,834,495],0,180,fill='#f59e0b',width=16);font=ImageFont.truetype('C:/Windows/Fonts/arialbd.ttf',80);d.text((512,775),'أجندة المستشار/ طلعت',fill='#fde68a',font=font,anchor='mm',direction='rtl',language='ar');img.save('logo.png')"
+      - name: Build Windows EXE
+        run: |
+          npm install --legacy-peer-deps
+          npm install -D electron electron-builder --legacy-peer-deps
+          npm run build -- --base=./
+      - shell: pwsh
+        run: |
+          'const {app,BrowserWindow,shell}=require("electron"),path=require("path");app.whenReady().then(()=>{const w=new BrowserWindow({width:1280,height:800,title:"أجندة المستشار/ طلعت",icon:path.join(__dirname,"logo.png"),autoHideMenuBar:true});w.webContents.setWindowOpenHandler(({url})=>{shell.openExternal(url);return{action:"deny"}});w.loadFile(path.join(__dirname,"dist/index.html"))});' | Set-Content electron-main.cjs
+          $p = Get-Content package.json | ConvertFrom-Json
+          $p | Add-Member -NotePropertyName main -NotePropertyValue electron-main.cjs -Force
+          $p | Add-Member -NotePropertyName build -NotePropertyValue @{appId="com.doctorlawer.ajenda";productName="أجندة المستشار- طلعت";directories=@{output="release-win"};files=@("dist/**/*","electron-main.cjs","logo.png");win=@{target=@(@{target="nsis";arch=@("x64")});icon="logo.png";artifactName='أجندة-المستشار-طلعت-Setup-${version}.${ext}'};nsis=@{oneClick=$false;allowToChangeInstallationDirectory=$true}} -Force
+          $p | ConvertTo-Json -Depth 5 | Set-Content package.json
+          npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
         with:
-          name: windows-installers
-          path: release-assets
-
-      - name: Download Android APK
-        uses: actions/download-artifact@v4
-        with:
-          name: android-apk
-          path: release-assets
-
-      - name: Verify Release Files
-        run: ls -la release-assets
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: "المفكرة القضائية للمحامي - الإصدار 1.0.${{ github.run_number }}"
-          make_latest: true
-          body: |
-            إصدار تلقائي يحتوي على الملفات التنفيذية للتطبيق:
-            - **Ajenda-Windows-Setup.exe**: برنامج التثبيت الكامل لنظام ويندوز
-            - **Ajenda-Windows-Portable.exe**: النسخة المحمولة لويندوز (تعمل مباشرة دون تنصيب)
-            - **Ajenda-Android.apk**: ملف التطبيق المنفصل لهواتف الأندرويد
-          files: release-assets/*
+          name: أجندة-المستشار-طلعت-Windows
+          path: release-win/*.exe
