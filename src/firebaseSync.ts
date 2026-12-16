@@ -1,9 +1,9 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, doc, setDoc, onSnapshot } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDoc, onSnapshot } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: "AIzaSyAStD_QfWhPN3iPCyGQ9Gh5gGwR0grlpkM",
-  authDomain: "ajenda-app-74b1b.firebaseapp.com",
+  authDomain: "https://firebaseapp.com",
   projectId: "ajenda-app-74b1b",
   storageBucket: "ajenda-app-74b1b.firebasestorage.app",
   messagingSenderId: "588641705624",
@@ -14,45 +14,68 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-let isApplyingRemote = false;
+let unsub: (() => void) | null = null;
 let lastHash = '';
+
+const IGNORED = ['ajenda_sync_code', 'ajenda_gemini_key', 'ajenda_key', 'ajenda_contacts'];
 
 const getLocalData = () => {
   const data: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k && k !== 'ajenda_sync_code' && k !== 'ajenda_gemini_key' && k !== 'ajenda_key') {
+    if (k && !IGNORED.includes(k)) {
       data[k] = localStorage.getItem(k) || '';
     }
   }
   return data;
 };
 
+export async function syncNow(forcePull = false): Promise<string> {
+  const code = (localStorage.getItem('ajenda_sync_code') || '').trim();
+  if (code.length < 12) return 'أدخل كوداً من 12 حرفاً أولاً';
+
+  const ref = doc(db, 'offices', code);
+  const local = getLocalData();
+
+  if (forcePull || Object.keys(local).length === 0) {
+    const snap = await getDoc(ref);
+    if (snap.exists() && snap.data()?.store) {
+      const remote = snap.data().store;
+      Object.keys(remote).forEach((k) => localStorage.setItem(k, remote[k]));
+      lastHash = JSON.stringify(remote);
+      window.location.reload();
+      return 'تم جلب البيانات من السحابة';
+    }
+  }
+
+  if (Object.keys(local).length > 0) {
+    lastHash = JSON.stringify(local);
+    await setDoc(ref, { store: local, updatedAt: Date.now() }, { merge: true });
+    return 'تم رفع البيانات للسحابة بنجاح';
+  }
+  return 'لا توجد بيانات محلية لرفعها بعد';
+}
+
 export function initCloudSync() {
   const code = (localStorage.getItem('ajenda_sync_code') || '').trim();
   if (code.length < 12) return;
 
+  if (unsub) unsub();
   const ref = doc(db, 'offices', code);
 
-  onSnapshot(ref, (snap) => {
-    if (!snap.exists()) return;
-    const remote = snap.data()?.store || {};
+  unsub = onSnapshot(ref, (snap) => {
+    if (!snap.exists() || !snap.data()?.store) return;
+    const remote = snap.data().store;
     const remoteStr = JSON.stringify(remote);
-    if (remoteStr === lastHash) return;
-
-    isApplyingRemote = true;
-    lastHash = remoteStr;
-    Object.keys(remote).forEach((k) => {
-      if (localStorage.getItem(k) !== remote[k]) {
-        localStorage.setItem(k, remote[k]);
-      }
-    });
-    isApplyingRemote = false;
-    window.dispatchEvent(new Event('storage'));
+    if (remoteStr !== lastHash && remoteStr !== JSON.stringify(getLocalData())) {
+      lastHash = remoteStr;
+      Object.keys(remote).forEach((k) => localStorage.setItem(k, remote[k]));
+      window.location.reload();
+    }
   });
 
   setInterval(async () => {
-    if (isApplyingRemote || !navigator.onLine) return;
+    if (!navigator.onLine) return;
     const current = getLocalData();
     const currentStr = JSON.stringify(current);
     if (currentStr !== lastHash && Object.keys(current).length > 0) {
@@ -61,5 +84,5 @@ export function initCloudSync() {
         await setDoc(ref, { store: current, updatedAt: Date.now() }, { merge: true });
       } catch {}
     }
-  }, 3000);
+  }, 4000);
 }
