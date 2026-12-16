@@ -17,7 +17,7 @@ const db = getFirestore(app);
 let unsub: (() => void) | null = null;
 let lastHash = '';
 
-const IGNORED = ['ajenda_sync_code', 'ajenda_gemini_key', 'ajenda_key', 'ajenda_contacts'];
+const IGNORED = ['ajenda_sync_code'];
 
 const getLocalData = () => {
   const data: Record<string, string> = {};
