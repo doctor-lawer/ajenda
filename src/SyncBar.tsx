@@ -54,7 +54,7 @@ export default function SyncBar() {
     setCName(''); setCPhone(''); setCNote('');
   };
 
-  const openWhatsApp = (c: Contact) => {
+    const openWhatsApp = (c: Contact) => {
     let digits = c.phone.replace(/\D/g, '');
     if (digits.startsWith('01')) digits = '2' + digits;
     else if (digits.startsWith('00')) digits = digits.slice(2);
