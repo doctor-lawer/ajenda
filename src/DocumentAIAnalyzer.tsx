@@ -33,26 +33,39 @@ export default function DocumentAIAnalyzer({ onClose }: { onClose: () => void })
       '4. النصيحة القانونية والخطوات العملية المقترحة للموكل.\n' +
       (question.trim() ? '\nاستفسار إضافي من المستشار: ' + question.trim() : '');
 
-    try {
-      const host = ['generativelanguage', 'googleapis', 'com'].join('.');
-      const url = 'https://' + host + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + encodeURIComponent(apiKey.trim());
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: promptText },
-              { inline_data: { mime_type: fileData.mime, data: fileData.base64 } }
-            ]
-          }]
-        })
-      });
-      const data = await res.json();
-      setResult(data.error ? 'خطأ: ' + data.error.message : (data.candidates?.[0]?.content?.parts?.[0]?.text || 'لم يتم استخراج رد.'));
-    } catch (e: any) {
-      setResult('خطأ اتصال: ' + e.message);
+    const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.0-flash'];
+    const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+    let lastError = '';
+
+    for (const model of models) {
+      try {
+        const url = 'https://' + host + '/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey.trim());
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: promptText },
+                { inline_data: { mime_type: fileData.mime, data: fileData.base64 } }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          setResult(text);
+          setLoading(false);
+          return;
+        }
+        lastError = data.error?.message || 'لم يتم استخراج رد';
+      } catch (e: any) {
+        lastError = e.message;
+      }
     }
+
+    setResult('تنبيه من الخادم: ' + lastError + '\n(يرجى المحاولة مرة أخرى بعد قليل).');
     setLoading(false);
   };
 
