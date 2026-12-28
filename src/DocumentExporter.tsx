@@ -134,3 +134,10 @@ export default function DocumentExporter({ onClose }: { onClose: () => void }) {
         <textarea value={content} onChange={e => setContent(e.target.value)} placeholder="اكتب متن الصحيفة أو الطلب هنا..." className="w-full h-56 p-3 rounded-xl bg-slate-950 border border-slate-800 text-sm leading-relaxed" />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           <button onClick={handlePrintOrPDF} className="py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">👁️ معاينة / طباعة / PDF</button>
+          <button onClick={handleExportWord} className="py-2.5 rounded-xl bg-sky-600 text-white font-bold">📝 حفظ بصيغة Word</button>
+          <button onClick={() => { navigator.clipboard.writeText(content); alert('تم النسخ'); }} className="py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold col-span-2 sm:col-span-1">📋 نسخ النص</button>
+        </div>
+      </div>
+    </div>
+  );
+}
