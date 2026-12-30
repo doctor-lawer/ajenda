@@ -8,21 +8,35 @@ import DocumentExporter from './DocumentExporter';
 import GovAndBackupPanel from './GovAndBackupPanel';
 import CameraScannerModal from './CameraScannerModal';
 
-interface ClientContact { id: string; name: string; phones: string[]; note: string; }
+interface ClientContact {
+  id: string;
+  name: string;
+  phones: string[];
+  note: string;
+}
 
 export default function SyncBar() {
   const [code, setCode] = useState(() => localStorage.getItem('ajenda_sync_code') || '');
   const [modal, setModal] = useState<'none' | 'sync' | 'contacts' | 'docai' | 'appeal' | 'fees' | 'notices' | 'export' | 'gov' | 'backup' | 'qr'>('none');
 
   const [contacts, setContacts] = useState<ClientContact[]>(() => {
-    try { return JSON.parse(localStorage.getItem('ajenda_client_phones') || '[]'); } catch { return []; }
+    try {
+      return JSON.parse(localStorage.getItem('ajenda_client_phones') || '[]');
+    } catch {
+      return [];
+    }
   });
   const [cName, setCName] = useState('');
   const [cPhonesStr, setCPhonesStr] = useState('');
   const [cNote, setCNote] = useState('');
 
-  useEffect(() => { if (code.trim().length >= 12) initCloudSync(); }, []);
-  useEffect(() => { localStorage.setItem('ajenda_client_phones', JSON.stringify(contacts)); }, [contacts]);
+  useEffect(() => {
+    if (code.trim().length >= 12) initCloudSync();
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('ajenda_client_phones', JSON.stringify(contacts));
+  }, [contacts]);
 
   const saveCode = async () => {
     const clean = code.trim();
@@ -37,7 +51,9 @@ export default function SyncBar() {
     if (!cName.trim() || !cPhonesStr.trim()) return;
     const phones = cPhonesStr.split(/[,،\n-]+/).map(p => p.trim()).filter(Boolean);
     setContacts([{ id: Date.now().toString(), name: cName.trim(), phones, note: cNote.trim() }, ...contacts]);
-    setCName(''); setCPhonesStr(''); setCNote('');
+    setCName('');
+    setCPhonesStr('');
+    setCNote('');
   };
 
   const openWa = (name: string, raw: string) => {
@@ -111,7 +127,10 @@ export default function SyncBar() {
           mode="barcode"
           onResult={val => {
             if (val.startsWith('http')) window.open(val, '_blank', 'noopener,noreferrer');
-            else { navigator.clipboard.writeText(val); alert('تم نسخ محتوى الباركود: ' + val); }
+            else {
+              navigator.clipboard.writeText(val);
+              alert('تم نسخ محتوى الباركود: ' + val);
+            }
           }}
           onClose={() => setModal('none')}
         />
