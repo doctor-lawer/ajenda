@@ -77,7 +77,7 @@ jobs:
       - name: Build Windows EXE
         run: |
           npm install --legacy-peer-deps
-          npm install firebase @capgo/capacitor-native-biometric --legacy-peer-deps
+          npm install firebase @capacitor/core @capgo/capacitor-native-biometric --legacy-peer-deps
           npm install -D electron electron-builder --legacy-peer-deps
           npm run build -- --base=./
       - shell: pwsh
