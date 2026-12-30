@@ -7,6 +7,7 @@ const GOV_LINKS = [
   { name: '🏛️ خدمات المحاكم الإلكترونية', url: 'https://ecourts.gov.eg' },
   { name: '🛡️ منصة النيابة العامة الرقمية', url: 'https://ppo.gov.eg' },
   { name: '🏢 الهيئة العامة للاستثمار', url: 'https://gafi.gov.eg' },
+  { name: '🧾 مصلحة الضرائب المصرية', url: 'https://eta.gov.eg' },
   { name: '🎓 نقابة المحامين المصرية', url: 'https://egyls.com' },
 ];
 
