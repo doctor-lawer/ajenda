@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const [savedUser, setSavedUser] = useState(() => localStorage.getItem('ajenda_auth_user') || '');
@@ -30,23 +31,39 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   const handleBiometric = async () => {
     try {
-      if (!window.PublicKeyCredential) return alert('جهازك لا يدعم المصادقة البيومترية عبر المتصفح، استخدم كلمة المرور.');
-      const challenge = new Uint8Array(32);
-      crypto.getRandomValues(challenge);
-      await navigator.credentials.create({
-        publicKey: {
-          challenge,
-          rp: { name: 'أجندة المستشار/ طلعت' },
-          user: { id: new Uint8Array(16), name: savedUser || 'talaat', displayName: savedUser || 'المستشار/ طلعت' },
-          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
-          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-          timeout: 30000,
-        },
-      });
-      setUnlocked(true);
-    } catch {
-      alert('تعذر التحقق بالبصمة أو الوجه، يمكنك الدخول بكلمة المرور.');
-    }
+      const avail = await NativeBiometric.isAvailable();
+      if (avail.isAvailable) {
+        await NativeBiometric.verifyIdentity({
+          reason: 'التحقق من هوية المستشار للدخول للأجندة',
+          title: 'الدخول بالبصمة / التعرف على الوجه',
+          subtitle: 'أجندة المستشار/ طلعت',
+          description: 'ضع إصبعك على المستشعر أو انظر للكاميرا',
+        });
+        setUnlocked(true);
+        return;
+      }
+    } catch {}
+
+    try {
+      if (window.PublicKeyCredential) {
+        const challenge = new Uint8Array(32);
+        crypto.getRandomValues(challenge);
+        await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'أجندة المستشار/ طلعت' },
+            user: { id: new Uint8Array(16), name: savedUser || 'talaat', displayName: savedUser || 'المستشار/ طلعت' },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+            timeout: 30000,
+          },
+        });
+        setUnlocked(true);
+        return;
+      }
+    } catch {}
+
+    alert('تأكد من تفعيل بصمة الإصبع أو التعرف على الوجه في إعدادات الهاتف/الكمبيوتر، أو ادخل بكلمة المرور.');
   };
 
   if (unlocked) return <>{children}</>;
@@ -81,7 +98,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
           {savedPass ? '🔓 دخول البرنامج' : '💾 حفظ البيانات والدخول'}
         </button>
 
-        {savedPass && bioEnabled && (
+        {savedPass && (
           <button type="button" onClick={handleBiometric} className="w-full py-2.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs">
             👆 الدخول ببصمة الإصبع / التعرف على الوجه
           </button>
