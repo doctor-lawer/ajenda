@@ -19,7 +19,7 @@ export default function DocumentAIAnalyzer({ onClose }: { onClose: () => void })
   };
 
   const analyzeDoc = async () => {
-    if (!apiKey.trim()) return alert('أدخل مفتاح Gemini API أولاً');
+    if (!apiKey.trim()) return alert('أدخل مفتاح Gemini API أولاً أو اضغط على زر الحصول على مفتاح API');
     if (!fileData) return alert('اختر صورة المستند أو ملف PDF أولاً');
     localStorage.setItem('ajenda_gemini_key', apiKey.trim());
     setLoading(true);
@@ -44,44 +44,37 @@ export default function DocumentAIAnalyzer({ onClose }: { onClose: () => void })
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: promptText },
-                { inline_data: { mime_type: fileData.mime, data: fileData.base64 } }
-              ]
-            }]
+            contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: fileData.mime, data: fileData.base64 } }] }]
           })
         });
         const data = await res.json();
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) {
-          setResult(text);
-          setLoading(false);
-          return;
-        }
+        if (text) { setResult(text); setLoading(false); return; }
         lastError = data.error?.message || 'لم يتم استخراج رد';
-      } catch (e: any) {
-        lastError = e.message;
-      }
+      } catch (e: any) { lastError = e.message; }
     }
-
-    setResult('تنبيه من الخادم: ' + lastError + '\n(يرجى المحاولة مرة أخرى بعد قليل).');
+    setResult('تنبيه: ' + lastError);
     setLoading(false);
   };
 
   return (
     <div dir="rtl" className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-3 overflow-y-auto">
       <div className="bg-slate-900 border border-amber-500/50 rounded-2xl max-w-3xl w-full p-4 space-y-3 my-auto text-slate-100">
-        <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+        <div className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-800 pb-2">
           <div>
             <h2 className="font-bold text-amber-400 text-base">🔍 الفاحص القانوني الذكي للمستندات</h2>
-            <p className="text-[11px] text-slate-400">قراءة العقود والصحف والأحكام (صور أو PDF) وتقديم الرأي القانوني</p>
+            <p className="text-[11px] text-slate-400">قراءة العقود والصحف والأحكام وتقديم النصح القانوني</p>
           </div>
-          <button onClick={onClose} className="px-3 py-1 rounded-lg bg-slate-800 text-xs">✕ إغلاق</button>
+          <div className="flex gap-1.5">
+            <a href="https://google.com" target="_blank" rel="noopener noreferrer" className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold text-xs">
+              🔑 الحصول على مفتاح API مجاناً
+            </a>
+            <button onClick={onClose} className="px-3 py-1 rounded-lg bg-slate-800 text-xs">✕ إغلاق</button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="مفتاح Gemini API (AIzaSy...)..." className="p-2 rounded-lg bg-slate-950 border border-slate-700 text-left" />
+          <input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="الصق مفتاح Gemini API (AIzaSy...)..." className="p-2 rounded-lg bg-slate-950 border border-slate-700 text-left" />
           <label className="p-2 rounded-lg bg-slate-950 border border-amber-500/40 text-amber-300 font-bold text-center cursor-pointer truncate">
             {fileData ? '📄 ' + fileData.name : '📎 اختر صورة المستند أو ملف PDF'}
             <input type="file" accept="image/*,application/pdf" onChange={e => handleFile(e.target.files?.[0])} className="hidden" />
