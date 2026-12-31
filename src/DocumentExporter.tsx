@@ -119,3 +119,38 @@ export default function DocumentExporter({ onClose }: { onClose: () => void }) {
           <button onClick={() => applyTemplate('appeal')} className="px-2.5 py-1 rounded bg-slate-800 hover:bg-amber-500 hover:text-slate-950 font-bold">صحيفة استئناف</button>
         </div>
         {showCfg && (
+                <div className="bg-slate-950 border border-amber-500/30 p-3 rounded-xl space-y-2.5">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              {shapesList.map(([id, lbl]) => (
+                <button key={id} type="button" onClick={() => saveCfg({ ...cfg, shape: id })} className={'py-2 px-1 rounded-lg font-bold border ' + (cfg.shape === id ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-800')}>{lbl}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input value={cfg.officeName} onChange={e => saveCfg({ ...cfg, officeName: e.target.value })} placeholder="اسم المكتب" className="p-2 rounded bg-slate-900 border border-slate-700" />
+              <input value={cfg.lawyerName} onChange={e => saveCfg({ ...cfg, lawyerName: e.target.value })} placeholder="اسم المحامي" className="p-2 rounded bg-slate-900 border border-slate-700" />
+              <input value={cfg.barDegree} onChange={e => saveCfg({ ...cfg, barDegree: e.target.value })} placeholder="درجة القيد" className="p-2 rounded bg-slate-900 border border-slate-700" />
+              <input value={cfg.academicDegree} onChange={e => saveCfg({ ...cfg, academicDegree: e.target.value })} placeholder="الدرجة العلمية (اختياري)" className="p-2 rounded bg-slate-900 border border-slate-700" />
+              <input value={cfg.phones} onChange={e => saveCfg({ ...cfg, phones: e.target.value })} placeholder="الهواتف (اختياري)" dir="ltr" className="p-2 rounded bg-slate-900 border border-slate-700 text-left" />
+              <input value={cfg.address} onChange={e => saveCfg({ ...cfg, address: e.target.value })} placeholder="العنوان (اختياري)" className="p-2 rounded bg-slate-900 border border-slate-700" />
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2 items-center">
+          <input value={docTitle} onChange={e => setDocTitle(e.target.value)} placeholder="عنوان الصحيفة أو الإعلان أو الإنذار..." className="flex-1 p-2 rounded-lg bg-slate-950 border border-slate-700 font-bold" />
+          <button onClick={() => setShowCam(true)} className="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold">📷 ماسح ضوئي حي OCR</button>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div className="md:col-span-2 space-y-1"><label className="text-slate-400">متن الصحيفة / الطلب / الإنذار:</label><textarea value={content} onChange={e => setContent(e.target.value)} className="w-full h-56 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs leading-relaxed" /></div>
+          <div className="space-y-1"><label className="text-amber-400 font-bold">هامش يسار الصفحة الأولى (3/4 الصفحة — بيان المستند):</label><textarea value={marginNote} onChange={e => setMarginNote(e.target.value)} className="w-full h-56 p-3 rounded-xl bg-slate-950 border border-amber-500/40 text-xs leading-relaxed" /></div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button onClick={handlePrintOrPDF} className="py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">👁️ معاينة / طباعة / PDF</button>
+          <button onClick={handleExportWord} className="py-2.5 rounded-xl bg-sky-600 text-white font-bold">📝 حفظ بصيغة Word</button>
+          <button onClick={() => { navigator.clipboard.writeText(content); alert('تم النسخ'); }} className="py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold col-span-2 sm:col-span-1">📋 نسخ النص</button>
+        </div>
+        {showCam && <CameraScannerModal mode="ocr" onResult={txt => setContent(p => (p ? p + '\n' + txt : txt))} onClose={() => setShowCam(false)} />}
+      </div>
+    </div>
+  );
+}
+
